@@ -1,0 +1,3422 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจำลองหุ่นยนต์กู้ภัย 3 มิติ (Rescue Robot 3D Simulator)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+    }
+    .hud-scanline {
+      background: linear-gradient(
+        rgba(220, 38, 38, 0.04) 50%, 
+        rgba(0, 0, 0, 0.08) 50%
+      );
+      background-size: 100% 4px;
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+    }
+    .pulse-red {
+      animation: pulseRed 2s infinite;
+    }
+
+    /* Hide scrollbars cleanly where appropriate */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- ========================================================= -->
+  <!-- STAGE 1: ROBOT BUILDER WORKSHOP (หน้าแรก: สร้างและปรับแต่งหุ่นยนต์) -->
+  <!-- ========================================================= -->
+  <div id="builder-screen" class="fixed inset-0 z-40 bg-linear-to-br from-white via-red-50/40 to-slate-100 flex flex-col overflow-hidden">
+    
+    <!-- Builder Top Header -->
+    <header class="bg-white border-b-2 border-red-600 px-4 sm:px-8 py-3 flex items-center justify-between shadow-xs shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shadow-md shadow-red-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-xl font-bold text-slate-900 tracking-tight">โรงประกอบหุ่นยนต์กู้ภัย (RESCUE BOT LAB)</h1>
+            <span class="hidden sm:inline-block bg-red-100 text-red-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-red-200">STEP 1 / 2</span>
+          </div>
+          <p class="text-xs text-slate-500">เลือกโครงสร้าง ระบบขับเคลื่อน แขนกล และมือคีบก่อนเริ่มภารกิจจับเวลา</p>
+        </div>
+      </div>
+
+      <button id="btn-start-mission-top" class="bg-red-600 hover:bg-red-700 active:scale-95 text-white px-4 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-lg shadow-red-600/30 transition cursor-pointer flex items-center gap-2">
+        <span>เริ่มปฏิบัติภารกิจ</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+      </button>
+    </header>
+
+    <!-- Builder Main Body: Left 3D Live Preview & Right Config Controls -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      
+      <!-- Left: 3D Live Robot Showroom Preview -->
+      <div class="relative w-full lg:w-7/12 h-64 sm:h-80 lg:h-full bg-linear-to-b from-slate-100 to-slate-200 border-b lg:border-b-0 lg:border-r border-slate-200 shrink-0">
+        <div id="builder-canvas-host" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Preview Overlay Badges -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="bg-white/95 backdrop-blur-md border border-red-200 px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
+            <span class="text-xs font-bold text-slate-800">ตัวอย่างหุ่นยนต์ 3D แบบเรียลไทม์</span>
+          </div>
+          <div class="bg-slate-900/80 text-white px-3 py-1 rounded-xl text-[11px] font-medium backdrop-blur-xs">
+            ลากเมาส์หรือนิ้วเพื่อหมุนดูรอบตัวหุ่นยนต์
+          </div>
+        </div>
+
+        <!-- Bottom Live Spec Card on Preview -->
+        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="bg-white/95 backdrop-blur-md border border-slate-200 px-3.5 py-2 rounded-2xl shadow-md flex items-center gap-4 text-xs">
+            <div>
+              <span class="text-[10px] text-slate-400 block font-semibold">ระบบขับเคลื่อน</span>
+              <span id="builder-spec-drive" class="font-bold text-red-600">4 มอเตอร์ (4WD)</span>
+            </div>
+            <div class="h-6 w-px bg-slate-200"></div>
+            <div>
+              <span class="text-[10px] text-slate-400 block font-semibold">โครงสร้างตัวถัง</span>
+              <span id="builder-spec-chassis" class="font-bold text-slate-800">ขนาดมาตรฐาน</span>
+            </div>
+            <div class="h-6 w-px bg-slate-200"></div>
+            <div>
+              <span class="text-[10px] text-slate-400 block font-semibold">ชุดอุปกรณ์กู้ภัย</span>
+              <span id="builder-spec-arm" class="font-bold text-slate-800">แขนเดี่ยว + ก้ามปู</span>
+            </div>
+          </div>
+
+          <button id="builder-test-gripper-btn" class="pointer-events-auto bg-white hover:bg-red-50 text-red-600 border border-red-200 px-3.5 py-2 rounded-xl text-xs font-bold shadow-md transition cursor-pointer">
+            ทดสอบอ้า/หุบมือคีบ
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Scrollable Robot Customization Form -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-white">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-5">
+          <!-- 1. Drive System -->
+          <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-3 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-red-600 text-white text-[11px] flex items-center justify-center">1</span>
+              <span>ระบบขับเคลื่อน ล้อ และสายพาน (Locomotion)</span>
+            </h2>
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <button data-drive="4wd" class="drive-btn active flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-red-600 bg-red-50 text-red-700 font-bold text-xs transition cursor-pointer">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="2"/><circle cx="4" cy="8" r="1.5"/><circle cx="20" cy="8" r="1.5"/><circle cx="4" cy="16" r="1.5"/><circle cx="20" cy="16" r="1.5"/></svg>
+                <span>ขับเคลื่อนทุกล้อ</span>
+                <span class="text-[10px] font-normal opacity-80">AWD สมดุลสูง</span>
+              </button>
+              <button data-drive="2wd" class="drive-btn flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-red-300 font-bold text-xs transition cursor-pointer">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="14" rx="2"/><circle cx="4" cy="15" r="2"/><circle cx="20" cy="15" r="2"/><circle cx="12" cy="7" r="1"/></svg>
+                <span>ขับเคลื่อน 2 ล้อ</span>
+                <span class="text-[10px] font-normal opacity-80">2WD คล่องตัว</span>
+              </button>
+              <button data-drive="tracked" class="drive-btn flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-red-300 font-bold text-xs transition cursor-pointer">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="2" y="4" width="3" height="16" rx="1.5"/><rect x="19" y="4" width="3" height="16" rx="1.5"/></svg>
+                <span>สายพานตีนตะขาบ</span>
+                <span class="text-[10px] font-normal opacity-80">โค้งมนปีนเนิน</span>
+              </button>
+            </div>
+
+            <!-- Wheel Configuration Panel (Visible when 4wd or 2wd is active) -->
+            <div id="wheel-config-panel" class="space-y-2.5 bg-white p-3 rounded-xl border border-slate-200">
+              <div>
+                <span class="text-[11px] font-bold text-slate-600 block mb-1.5">จำนวนล้อทั้งหมด (ล้อ):</span>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button data-wcount="2" class="wcount-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-red-400 transition cursor-pointer">2 ล้อ</button>
+                  <button data-wcount="4" class="wcount-btn active py-1.5 rounded-lg border-2 border-red-600 bg-red-50 text-red-700 text-xs font-bold transition cursor-pointer">4 ล้อ</button>
+                  <button data-wcount="6" class="wcount-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-red-400 transition cursor-pointer">6 ล้อ</button>
+                  <button data-wcount="8" class="wcount-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-red-400 transition cursor-pointer">8 ล้อ</button>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="font-bold text-slate-600">ขนาดเส้นผ่านศูนย์กลางล้อ:</span>
+                  <span id="wheel-size-label" class="font-bold text-red-600">กลาง (0.42m)</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button data-wsize="small" class="wsize-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:border-red-400 transition cursor-pointer">เล็ก</button>
+                  <button data-wsize="medium" class="wsize-btn active py-1.5 rounded-lg border-2 border-red-600 bg-red-50 text-red-700 text-[11px] font-bold transition cursor-pointer">กลาง</button>
+                  <button data-wsize="large" class="wsize-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:border-red-400 transition cursor-pointer">ใหญ่</button>
+                  <button data-wsize="xl" class="wsize-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:border-red-400 transition cursor-pointer">บิ๊กฟุต</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tracked Configuration Panel (Visible when tracked is active) -->
+            <div id="track-config-panel" class="hidden space-y-2.5 bg-white p-3 rounded-xl border border-slate-200">
+              <div>
+                <span class="text-[11px] font-bold text-slate-600 block mb-1.5">จำนวนชุดสายพานตีนตะขาบ:</span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button data-tcount="2" class="tcount-btn active py-1.5 rounded-lg border-2 border-red-600 bg-red-50 text-red-700 text-xs font-bold transition cursor-pointer">2 สายพาน</button>
+                  <button data-tcount="4" class="tcount-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-red-400 transition cursor-pointer">4 สายพาน</button>
+                  <button data-tcount="6" class="tcount-btn py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold hover:border-red-400 transition cursor-pointer">6 สายพาน</button>
+                </div>
+              </div>
+              <div>
+                <span class="text-[11px] font-bold text-slate-600 block mb-1.5">รูปทรงสายพานตีนตะขาบ:</span>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button data-tshape="oval" class="tshape-btn active py-1.5 px-1 rounded-lg border-2 border-red-600 bg-red-50 text-red-700 text-[11px] font-bold transition cursor-pointer">ทรงวงรีโค้ง</button>
+                  <button data-tshape="triangle" class="tshape-btn py-1.5 px-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:border-red-400 transition cursor-pointer">ทรงสามเหลี่ยม</button>
+                  <button data-tshape="trapezoid" class="tshape-btn py-1.5 px-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-bold hover:border-red-400 transition cursor-pointer">ทรงคางหมู</button>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="font-bold text-slate-600">องศาการเอียงสายพาน (Track Angle):</span>
+                  <span id="track-angle-val" class="font-bold text-red-600">0°</span>
+                </div>
+                <input id="track-angle-slider" type="range" min="-25" max="45" step="5" value="0" class="w-full accent-red-600 cursor-pointer">
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Chassis Body Style, Size & Color Scheme -->
+          <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-3 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-red-600 text-white text-[11px] flex items-center justify-center">2</span>
+              <span>ตัวถังหุ่นยนต์และสี (Chassis & Color)</span>
+            </h2>
+
+            <!-- Body Shape / Style -->
+            <div class="mb-2.5">
+              <span class="text-[11px] font-bold text-slate-600 block mb-1.5">รูปทรงตัวถังหุ่นยนต์:</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-bodystyle="box" class="bodystyle-btn active py-1.5 px-1.5 rounded-xl border-2 border-red-600 bg-red-50 text-red-700 text-[11px] font-bold transition cursor-pointer">
+                  กล่องกู้ภัยมาตรฐาน
+                </button>
+                <button data-bodystyle="armored" class="bodystyle-btn py-1.5 px-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] font-bold hover:border-red-300 transition cursor-pointer">
+                  เกราะลาดเอียง
+                </button>
+                <button data-bodystyle="buggy" class="bodystyle-btn py-1.5 px-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] font-bold hover:border-red-300 transition cursor-pointer">
+                  โครงเหล็กโรลบาร์
+                </button>
+              </div>
+            </div>
+
+            <!-- Chassis Size -->
+            <div class="mb-2.5">
+              <span class="text-[11px] font-bold text-slate-600 block mb-1.5">ขนาดตัวถัง:</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-chassis="compact" class="chassis-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-red-300 transition cursor-pointer">
+                  กะทัดรัด (คล่องตัว)
+                </button>
+                <button data-chassis="standard" class="chassis-btn active py-1.5 px-2 rounded-xl border-2 border-red-600 bg-red-50 text-red-700 text-xs font-bold transition cursor-pointer">
+                  มาตรฐาน
+                </button>
+                <button data-chassis="heavy" class="chassis-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-red-300 transition cursor-pointer">
+                  เกราะหนัก (ใหญ่)
+                </button>
+              </div>
+            </div>
+
+            <!-- Color Schemes -->
+            <div>
+              <span class="text-[11px] font-bold text-slate-600 block mb-1.5">ชุดสีตัวถังหุ่นยนต์:</span>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button data-color="white-red" class="color-btn active ring-2 ring-red-400 p-1.5 rounded-xl border border-slate-300 bg-white flex flex-col items-center gap-1 cursor-pointer" title="ขาว-แดง กู้ภัย">
+                  <span class="w-full h-3.5 rounded-md bg-linear-to-r from-white via-slate-100 to-red-600 border border-slate-300"></span>
+                  <span class="text-[10px] font-bold text-slate-700">ขาว-แดง</span>
+                </button>
+                <button data-color="red-white" class="color-btn p-1.5 rounded-xl border border-slate-300 bg-white flex flex-col items-center gap-1 cursor-pointer" title="แดง-ขาว หน่วยกู้ชีพ">
+                  <span class="w-full h-3.5 rounded-md bg-linear-to-r from-red-600 to-white border border-slate-300"></span>
+                  <span class="text-[10px] font-bold text-slate-700">แดง-ขาว</span>
+                </button>
+                <button data-color="slate-red" class="color-btn p-1.5 rounded-xl border border-slate-300 bg-white flex flex-col items-center gap-1 cursor-pointer" title="ดำคาร์บอน-แดง">
+                  <span class="w-full h-3.5 rounded-md bg-linear-to-r from-slate-800 to-red-600"></span>
+                  <span class="text-[10px] font-bold text-slate-700">ดำ-แดง</span>
+                </button>
+                <button data-color="amber-black" class="color-btn p-1.5 rounded-xl border border-slate-300 bg-white flex flex-col items-center gap-1 cursor-pointer" title="เหลืองวิศวกรรม-ดำ">
+                  <span class="w-full h-3.5 rounded-md bg-linear-to-r from-amber-400 to-slate-900"></span>
+                  <span class="text-[10px] font-bold text-slate-700">เหลือง-ดำ</span>
+                </button>
+                <button data-color="emerald-white" class="color-btn p-1.5 rounded-xl border border-slate-300 bg-white flex flex-col items-center gap-1 cursor-pointer" title="เขียวป่าไม้-ขาว">
+                  <span class="w-full h-3.5 rounded-md bg-linear-to-r from-emerald-600 to-white border border-slate-300"></span>
+                  <span class="text-[10px] font-bold text-slate-700">เขียว-ขาว</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Robotic Arm & Gripper -->
+          <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-3 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-red-600 text-white text-[11px] flex items-center justify-center">3</span>
+              <span>แขนกลและมือคีบ (Arm & Gripper)</span>
+            </h2>
+            <div class="grid grid-cols-2 gap-2 mb-2.5">
+              <button data-arm="single" class="arm-btn active py-2 px-2.5 rounded-xl border-2 border-red-600 bg-red-50 text-red-700 text-xs font-bold transition cursor-pointer">
+                แขนแบคโฮมาตรฐาน (Boom)
+              </button>
+              <button data-arm="dual" class="arm-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-red-300 transition cursor-pointer">
+                แขนแบคโฮช่วงยาว (Long-Reach)
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-gripper="claw" class="gripper-btn active py-2 px-2.5 rounded-xl border-2 border-red-600 bg-red-50 text-red-700 text-xs font-bold transition cursor-pointer">
+                มือคีบก้ามปูมาตรฐาน
+              </button>
+              <button data-gripper="wide" class="gripper-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-red-300 transition cursor-pointer">
+                มือคีบโอบกว้าง (Wide)
+              </button>
+            </div>
+          </section>
+
+          <!-- 4. Motor Speed & Roof Camera Setup -->
+          <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-3 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-red-600 text-white text-[11px] flex items-center justify-center">4</span>
+              <span>ความเร็วเริ่มต้นและมุมกล้องบนหลังคา</span>
+            </h2>
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-600">กำลังความเร็วขับเคลื่อน</span>
+                  <span id="builder-speed-val" class="font-bold text-red-600">100%</span>
+                </div>
+                <input id="builder-speed-slider" type="range" min="30" max="200" step="10" value="100" class="w-full accent-red-600 cursor-pointer">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-slate-600 font-semibold">หันกล้องซ้าย-ขวา</span>
+                    <span id="builder-pan-val" class="font-bold text-red-600">0°</span>
+                  </div>
+                  <input id="builder-pan-slider" type="range" min="-70" max="70" value="0" class="w-full accent-red-600 cursor-pointer">
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-slate-600 font-semibold">ก้ม-เงยกล้อง</span>
+                    <span id="builder-tilt-val" class="font-bold text-red-600">-6°</span>
+                  </div>
+                  <input id="builder-tilt-slider" type="range" min="-45" max="25" value="-6" class="w-full accent-red-600 cursor-pointer">
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Mission Briefing & Launch Button -->
+        <div class="bg-red-50/80 border-2 border-red-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h3 class="text-sm sm:text-base font-bold text-red-800 flex items-center gap-2">
+              <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>ภารกิจแข่งขันจับเวลา: ช่วยเหลือตุ๊กตาผู้ประสบภัย 4 ตัว</span>
+            </h3>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              เมื่อกดเริ่มภารกิจ นาฬิกาจับเวลาจะเริ่มทำงานทันที บังคับหุ่นยนต์ข้ามสะพานและมุดท่อเพื่อคีบตุ๊กตาทั้ง 4 ตัวมาส่งที่ <strong class="text-emerald-700">โซนปลอดภัยสีเขียว</strong> ให้เร็วที่สุด!
+            </p>
+          </div>
+
+          <button id="btn-start-mission-main" class="w-full sm:w-auto shrink-0 bg-red-600 hover:bg-red-700 active:scale-95 text-white px-7 py-3.5 rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-red-600/30 transition cursor-pointer flex items-center justify-center gap-2.5">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+            <span>เริ่มจำลองและจับเวลา</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- STAGE 2: SIMULATION & TIMER ARENA (หน้าจำลองควบคุมและจับเวลา) -->
+  <!-- ========================================================= -->
+  <div id="sim-screen" class="hidden flex-1 flex-col h-full w-full overflow-hidden">
+    <!-- Top Header Bar (White & Red Rescue Theme + Live Timer) -->
+    <header class="bg-white border-b-2 border-red-600 px-3 sm:px-5 py-2 flex items-center justify-between shadow-sm z-20 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <button id="btn-back-to-builder" class="bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 hover:border-red-300 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5" title="กลับไปหน้าสร้างหุ่นยนต์">
+          <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          <span class="hidden sm:inline">ปรับแต่งหุ่นยนต์</span>
+        </button>
+        <div class="hidden md:block">
+          <h1 class="text-sm font-bold text-slate-900 tracking-tight">RESCUE BOT SIMULATOR</h1>
+          <p class="text-[11px] text-slate-500">ภารกิจกู้ภัยจับเวลา</p>
+        </div>
+      </div>
+
+      <!-- Center Mission Timer & Score HUD -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Live Mission Stopwatch -->
+        <div class="bg-slate-900 text-white px-3 sm:px-4 py-1.5 rounded-xl flex items-center gap-2 shadow-sm border border-slate-700">
+          <span id="timer-dot" class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+          <span class="text-[11px] text-slate-300 font-semibold hidden sm:inline">เวลา:</span>
+          <span id="mission-timer-display" class="font-mono text-sm sm:text-base font-extrabold tracking-wider text-amber-400">00:00.0</span>
+        </div>
+
+        <!-- Rescue Counter -->
+        <div class="bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-red-700 hidden sm:inline">ช่วยแล้ว:</span>
+          <span id="rescued-count" class="text-sm sm:text-base font-extrabold text-red-600">0</span>
+          <span class="text-xs font-bold text-red-400">/</span>
+          <span id="total-dolls" class="text-xs font-bold text-red-700">4</span>
+        </div>
+
+        <button id="btn-randomize-dolls" class="bg-red-600 hover:bg-red-700 active:scale-95 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>เริ่มใหม่ / สุ่มตุ๊กตา</span>
+        </button>
+
+        <button id="btn-sound-toggle" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1" title="เปิด/ปิดเอฟเฟกต์เสียง 8-Bit (คีย์ M)">
+          <svg id="sound-icon-on" class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+          <svg id="sound-icon-off" class="hidden w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+          <span id="sound-label" class="hidden md:inline">เสียง: เปิด</span>
+        </button>
+
+        <button id="btn-fullscreen-toggle" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-xl border border-slate-200 transition cursor-pointer" title="เต็มหน้าจอเบราว์เซอร์">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Simulation Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+      <!-- 3D Viewport & Camera Control Area (Full Width by Default) -->
+      <main class="flex-1 flex flex-col relative bg-slate-900 overflow-hidden">
+        
+        <!-- 3D Canvas Container -->
+        <div id="canvas-container" class="flex-1 relative w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Top Floating Camera Mode Switcher Bar -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+          
+          <!-- Camera Selection Pills -->
+          <div class="bg-white/95 backdrop-blur-md border border-red-200 p-1.5 rounded-2xl shadow-lg flex items-center gap-1 pointer-events-auto">
+            <button data-cam="fpv" class="cam-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-red-50 transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/></svg>
+              <span>1. กล้องบนตัวหุ่นยนต์</span>
+            </button>
+            <button data-cam="orbit" class="cam-mode-btn active px-3 py-1.5 rounded-xl text-xs font-bold bg-red-600 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <span>2. กล้องสนาม 3D</span>
+            </button>
+            <button data-cam="arm" class="cam-mode-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-red-50 transition cursor-pointer flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+              <span>3. กล้องปลายแขนกล</span>
+            </button>
+          </div>
+
+          <!-- Thermal / Night Vision & Robot Status Badge -->
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-headlight-toggle" class="bg-amber-400 hover:bg-amber-500 border border-amber-500 text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md transition cursor-pointer flex items-center gap-1.5" title="เปิด/ปิดไฟหน้ารถส่องหมอกควัน (คีย์ L)">
+              <svg class="w-3.5 h-3.5 text-slate-900" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.476.859h4.002z"/></svg>
+              <span id="headlight-label">ไฟหน้า: เปิด (L)</span>
+            </button>
+            <button id="btn-thermal-toggle" class="bg-white/95 backdrop-blur-md border border-slate-200 hover:border-red-400 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md transition cursor-pointer flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+              <span id="thermal-label">กล้องปกติ (RGB)</span>
+            </button>
+            <div id="active-specs-badge" class="hidden sm:flex bg-red-600/95 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md">
+              4 มอเตอร์ • มาตรฐาน • แขนเดี่ยว
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right Picture-in-Picture (PiP) Onboard Robot Camera Feed -->
+        <div id="pip-wrapper" class="absolute top-16 right-3 w-44 sm:w-56 aspect-video rounded-2xl overflow-hidden border-2 border-red-600 shadow-2xl bg-slate-950 z-10 pointer-events-auto">
+          <canvas id="pip-canvas" class="w-full h-full block"></canvas>
+          <div class="absolute top-1.5 left-2 right-2 flex items-center justify-between text-[10px] font-bold text-white drop-shadow">
+            <span class="flex items-center gap-1 bg-red-600/90 px-1.5 py-0.5 rounded-md">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+              TOP CAM
+            </span>
+            <span id="pip-distance-readout" class="bg-black/60 px-1.5 py-0.5 rounded-md font-mono">DIST: --m</span>
+          </div>
+          <!-- Crosshair inside PiP -->
+          <div class="absolute inset-0 pointer-events-none flex items-center justify-center opacity-50">
+            <div class="w-6 h-6 border border-red-400 rounded-full flex items-center justify-center">
+              <div class="w-1 h-1 bg-red-500 rounded-full"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fullscreen FPV HUD Overlay (Visible when Top Robot Cam or Arm Camera is active) -->
+        <div id="fpv-hud-overlay" class="hidden absolute inset-0 pointer-events-none z-10 hud-scanline p-4 sm:p-8 flex flex-col justify-between">
+          <div class="mt-12 flex justify-between items-start">
+            <div class="bg-black/50 backdrop-blur-xs border-l-4 border-red-600 text-white px-3 py-2 rounded-r-xl text-xs font-mono space-y-0.5">
+              <div class="text-red-400 font-bold">RESCUE-CAM LINK // ACTIVE</div>
+              <div id="hud-cam-name">MODE: TOP ROOF MAST CAM (360° PAN/TILT)</div>
+              <div id="hud-telemetry">HDG: 000° | ARM: 20° | GRIP: OPEN</div>
+            </div>
+          </div>
+
+          <!-- Center Target Reticle -->
+          <div class="self-center relative flex items-center justify-center">
+            <div class="w-24 h-24 sm:w-32 sm:h-32 border-2 border-red-500/60 rounded-full flex items-center justify-center">
+              <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+            </div>
+            <div class="absolute -bottom-7 bg-red-600/90 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap" id="hud-target-status">
+              กำลังสแกนหาตุ๊กตาผู้ประสบภัย...
+            </div>
+          </div>
+          <div class="h-16"></div>
+        </div>
+
+        <!-- Smoke & Hazard Zone Warning Vignette Overlay -->
+        <div id="smoke-zone-overlay" class="hidden absolute inset-0 pointer-events-none z-10 transition-opacity duration-300" style="background: radial-gradient(circle, rgba(148,163,184,0.28) 25%, rgba(51,65,85,0.78) 100%);">
+          <div class="absolute top-16 left-1/2 -translate-x-1/2 bg-amber-500/95 text-slate-950 border-2 border-slate-900 px-3.5 py-1 rounded-full text-xs font-extrabold shadow-lg flex items-center gap-1.5 animate-pulse">
+            <span>⚠️ โซนอันตรายหมอกควันทึบ — เปิดไฟส่องสว่าง (L) เพื่อเพิ่มทัศนวิสัย</span>
+          </div>
+        </div>
+
+        <!-- Toast / Notification Banner -->
+        <div id="toast-banner" class="hidden absolute top-16 left-1/2 -translate-x-1/2 bg-white border-2 border-red-600 text-slate-900 px-4 py-2 rounded-2xl shadow-xl z-30 flex items-center gap-2 text-xs sm:text-sm font-bold transition-all">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+          <span id="toast-text">ข้อความแจ้งเตือน</span>
+        </div>
+
+        <!-- Mission Complete Victory Modal -->
+        <div id="mission-complete-modal" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+          <div class="bg-white border-4 border-red-600 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+              <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">ภารกิจกู้ภัยสำเร็จ!</h2>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">ช่วยเหลือตุ๊กตาผู้ประสบภัยครบทั้งหมดเรียบร้อยแล้ว</p>
+            </div>
+
+            <div class="bg-red-50 border border-red-200 rounded-2xl p-4">
+              <span class="text-xs font-bold text-red-700 uppercase tracking-wider block">เวลาที่ใช้ในการปฏิบัติภารกิจ</span>
+              <span id="final-mission-time" class="font-mono text-3xl sm:text-4xl font-extrabold text-red-600 mt-1 block">00:00.0</span>
+              <span id="final-robot-summary" class="text-[11px] text-slate-500 mt-1 block">4 มอเตอร์ • มาตรฐาน • แขนเดี่ยว</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <button id="modal-back-builder-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-800 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer">
+                ปรับแต่งหุ่นยนต์ใหม่
+              </button>
+              <button id="modal-play-again-btn" class="bg-red-600 hover:bg-red-700 text-white py-3 px-4 rounded-xl font-bold text-xs sm:text-sm shadow-lg shadow-red-600/30 transition cursor-pointer">
+                เล่นอีกครั้ง (จับเวลาใหม่)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Touch & Keyboard Control Deck -->
+        <div class="bg-white/95 backdrop-blur-md border-t-2 border-red-600 px-3 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-3 z-20 shrink-0">
+          
+          <!-- Left: Movement D-Pad -->
+          <div class="flex items-center gap-2">
+            <div class="grid grid-cols-3 gap-1 w-32 sm:w-36">
+              <div></div>
+              <button id="ctrl-up" class="ctrl-btn bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-xl py-2 flex items-center justify-center shadow-xs cursor-pointer" title="เดินหน้า (W / ลูกศรขึ้น)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>
+              </button>
+              <div></div>
+              <button id="ctrl-left" class="ctrl-btn bg-slate-100 hover:bg-red-50 active:bg-red-100 text-slate-800 border border-slate-300 rounded-xl py-2 flex items-center justify-center cursor-pointer" title="เลี้ยวซ้าย (A / ลูกศรซ้าย)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+              </button>
+              <button id="ctrl-down" class="ctrl-btn bg-slate-100 hover:bg-red-50 active:bg-red-100 text-slate-800 border border-slate-300 rounded-xl py-2 flex items-center justify-center cursor-pointer" title="ถอยหลัง (S / ลูกศรลง)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <button id="ctrl-right" class="ctrl-btn bg-slate-100 hover:bg-red-50 active:bg-red-100 text-slate-800 border border-slate-300 rounded-xl py-2 flex items-center justify-center cursor-pointer" title="เลี้ยวขวา (D / ลูกศรขวา)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+            <div class="hidden xl:block text-[11px] text-slate-500 leading-tight pl-1">
+              <div class="font-bold text-slate-700">คีย์ลัดควบคุม:</div>
+              <div>WASD / ลูกศร : ขับเคลื่อน | L : ไฟหน้า</div>
+              <div>Q / E : ยก-ลดแขน | Space : คีบ</div>
+              <div>1 / 2 / 3 : ปรับระดับความเร็ว</div>
+            </div>
+          </div>
+
+          <!-- Center: Quick Speed Selector & Roof Camera Tilt -->
+          <div class="flex flex-col gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-2xl">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <svg class="w-3.5 h-3.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>ความเร็ว:</span>
+              </span>
+              <div class="flex items-center gap-1">
+                <button data-speed="50" class="speed-preset-btn px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-red-400 cursor-pointer">ช้า 50%</button>
+                <button data-speed="100" class="speed-preset-btn active px-2 py-0.5 rounded-lg text-[10px] font-bold bg-red-600 text-white cursor-pointer">ปกติ 100%</button>
+                <button data-speed="160" class="speed-preset-btn px-2 py-0.5 rounded-lg text-[10px] font-bold bg-white border border-slate-200 text-slate-600 hover:border-red-400 cursor-pointer">เร็ว 160%</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="quick-speed-slider" type="range" min="30" max="200" step="10" value="100" class="w-28 sm:w-36 accent-red-600 cursor-pointer">
+              <span id="quick-speed-label" class="text-[11px] font-mono font-bold text-red-600 w-10 text-right">100%</span>
+            </div>
+          </div>
+
+          <!-- Right: Arm & Gripper Action Controls -->
+          <div class="flex items-center gap-2">
+            <div class="flex flex-col gap-1">
+              <button id="ctrl-arm-up" class="ctrl-btn bg-white hover:bg-red-50 border border-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer">
+                <span>ยกแขนขึ้น (Q)</span>
+              </button>
+              <button id="ctrl-arm-down" class="ctrl-btn bg-white hover:bg-red-50 border border-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer">
+                <span>ลดแขนลง (E)</span>
+              </button>
+            </div>
+
+            <button id="ctrl-gripper-toggle" class="h-full bg-red-600 hover:bg-red-700 active:scale-95 text-white px-4 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md shadow-red-600/20 transition cursor-pointer flex flex-col items-center justify-center min-w-[92px]">
+              <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0110 0v4m-5 4v4m-4-4h8"/></svg>
+              <span id="gripper-btn-label">คีบตุ๊กตา</span>
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Ensure Three.js loads reliably from primary or fallback CDN before running 3D logic
+    function loadThreeAndBoot() {
+      if (typeof window.THREE !== 'undefined') {
+        startRescueSimulator();
+        return;
+      }
+
+      const cdnList = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+        'https://unpkg.com/three@0.128.0/build/three.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+      ];
+
+      let idx = 0;
+      function tryNextScript() {
+        if (typeof window.THREE !== 'undefined') {
+          startRescueSimulator();
+          return;
+        }
+        if (idx >= cdnList.length) {
+          console.error('Failed to load Three.js from all CDNs.');
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = cdnList[idx++];
+        script.onload = () => {
+          if (typeof window.THREE !== 'undefined') {
+            startRescueSimulator();
+          } else {
+            tryNextScript();
+          }
+        };
+        script.onerror = tryNextScript;
+        document.head.appendChild(script);
+      }
+
+      tryNextScript();
+    }
+
+    function startRescueSimulator() {
+    // ==========================================
+    // 1. GLOBAL APPLICATION & ROBOT STATE
+    // ==========================================
+    const state = {
+      screen: 'builder', // 'builder' | 'sim'
+      driveType: '4wd', // '4wd' | '2wd' | 'tracked'
+      wheelCount: 4, // 2 | 4 | 6 | 8
+      wheelSize: 'medium', // 'small' | 'medium' | 'large' | 'xl'
+      trackCount: 2, // 2 | 4 | 6
+      trackShape: 'oval', // 'oval' | 'triangle' | 'trapezoid'
+      trackAngleDeg: 0, // -25 to +45
+      bodyStyle: 'box', // 'box' | 'armored' | 'buggy'
+      chassisSize: 'standard', // 'compact' | 'standard' | 'heavy'
+      colorScheme: 'white-red', // 'white-red' | 'red-white' | 'slate-red' | 'amber-black' | 'emerald-white'
+      armType: 'single', // 'single' | 'dual'
+      gripperType: 'claw', // 'claw' | 'wide'
+      armPitchDeg: 20,
+      camPanDeg: 0,
+      camTiltDeg: -6,
+      gripperClosed: false,
+      cameraMode: 'orbit', // 'orbit' | 'fpv' | 'arm'
+      thermalMode: false,
+      headlightOn: true,
+      soundEnabled: true,
+      speedMultiplier: 1.0,
+      rescuedCount: 0,
+      totalDolls: 4,
+      grabbedDoll: null,
+      elapsedSeconds: 0,
+      lastAlertMinute: 0,
+      timerRunning: false,
+      missionCompleted: false,
+      keys: { forward: false, backward: false, left: false, right: false, armUp: false, armDown: false }
+    };
+
+    // ==========================================
+    // 1B. MARIO-STYLE 8-BIT CHIPTUNE SOUND & BGM ENGINE
+    // ==========================================
+    const RetroSFX = (() => {
+      let ctx = null;
+      let lastMotorTick = 0;
+      let lastArmTick = 0;
+      let lastBumpTick = 0;
+      let bgmTimerId = null;
+      let bgmStep = 0;
+
+      function getCtx() {
+        if (!state.soundEnabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'square', startTimeOffset = 0, vol = 0.08, endFreq = null) {
+        const audio = getCtx();
+        if (!audio || freq <= 0) return;
+        const now = audio.currentTime + startTimeOffset;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.01);
+      }
+
+      // Exciting 8-Bit Rescue Action Loop (Lead Melody + Driving Bassline)
+      const bgmPattern = [
+        // Bar 1 (E minor / Action Hero Riff)
+        { lead: 329.63, bass: 82.41 },  // E4 / E2
+        { lead: 0,      bass: 164.81 }, // -  / E3
+        { lead: 329.63, bass: 82.41 },  // E4 / E2
+        { lead: 392.00, bass: 164.81 }, // G4 / E3
+        { lead: 493.88, bass: 98.00 },  // B4 / G2
+        { lead: 0,      bass: 196.00 }, // -  / G3
+        { lead: 440.00, bass: 110.00 }, // A4 / A2
+        { lead: 392.00, bass: 220.00 }, // G4 / A3
+        // Bar 2
+        { lead: 493.88, bass: 123.47 }, // B4 / B2
+        { lead: 587.33, bass: 246.94 }, // D5 / B3
+        { lead: 659.25, bass: 130.81 }, // E5 / C3
+        { lead: 0,      bass: 261.63 }, // -  / C4
+        { lead: 587.33, bass: 146.83 }, // D5 / D3
+        { lead: 493.88, bass: 293.66 }, // B4 / D4
+        { lead: 392.00, bass: 123.47 }, // G4 / B2
+        { lead: 440.00, bass: 146.83 }, // A4 / D3
+        // Bar 3 (Tension Climb)
+        { lead: 659.25, bass: 82.41 },  // E5 / E2
+        { lead: 0,      bass: 164.81 }, // -  / E3
+        { lead: 587.33, bass: 82.41 },  // D5 / E2
+        { lead: 659.25, bass: 164.81 }, // E5 / E3
+        { lead: 783.99, bass: 98.00 },  // G5 / G2
+        { lead: 659.25, bass: 196.00 }, // E5 / G3
+        { lead: 587.33, bass: 110.00 }, // D5 / A2
+        { lead: 493.88, bass: 220.00 }, // B4 / A3
+        // Bar 4 (Urgent Turnaround)
+        { lead: 523.25, bass: 130.81 }, // C5 / C3
+        { lead: 493.88, bass: 130.81 }, // B4 / C3
+        { lead: 440.00, bass: 110.00 }, // A4 / A2
+        { lead: 392.00, bass: 110.00 }, // G4 / A2
+        { lead: 493.88, bass: 123.47 }, // B4 / B2
+        { lead: 0,      bass: 246.94 }, // -  / B3
+        { lead: 369.99, bass: 123.47 }, // F#4/ B2
+        { lead: 493.88, bass: 146.83 }  // B4 / D3
+      ];
+
+      function stopBgm() {
+        if (bgmTimerId) {
+          clearTimeout(bgmTimerId);
+          bgmTimerId = null;
+        }
+      }
+
+      function scheduleBgmTick() {
+        stopBgm();
+        if (!state.soundEnabled || state.screen !== 'sim' || !state.timerRunning || state.missionCompleted) {
+          return;
+        }
+
+        const stepData = bgmPattern[bgmStep % bgmPattern.length];
+        // Speed up tempo slightly after 1 minute for extra excitement!
+        const isFastTempo = state.elapsedSeconds >= 60;
+        const stepMs = isFastTempo ? 132 : 162;
+        const noteDur = (stepMs / 1000) * 0.85;
+
+        if (stepData.lead > 0) {
+          playTone(stepData.lead, noteDur, 'square', 0, 0.028);
+        }
+        if (stepData.bass > 0) {
+          playTone(stepData.bass, noteDur * 0.9, 'triangle', 0, 0.048);
+        }
+
+        bgmStep++;
+        bgmTimerId = setTimeout(scheduleBgmTick, stepMs);
+      }
+
+      return {
+        // Start / Stop Exciting Action Background Music
+        startBgm(reset = true) {
+          if (reset) bgmStep = 0;
+          scheduleBgmTick();
+        },
+        stopBgm,
+
+        // Every 1-Minute Elapsed Urgent Alert (Mario "Hurry Up!" Warning Fanfare)
+        minuteAlert() {
+          const notes = [
+            { f: 523.25, t: 0.00, d: 0.09 }, // C5
+            { f: 659.25, t: 0.09, d: 0.09 }, // E5
+            { f: 783.99, t: 0.18, d: 0.09 }, // G5
+            { f: 1046.5, t: 0.27, d: 0.16 }, // C6
+            { f: 880.00, t: 0.46, d: 0.09 }, // A5
+            { f: 1046.5, t: 0.56, d: 0.24 }  // C6
+          ];
+          notes.forEach(n => playTone(n.f, n.d, 'square', n.t, 0.105));
+        },
+
+        // Button / Builder Selection Pop (Mario Menu Blip)
+        click() {
+          playTone(660, 0.055, 'square', 0, 0.06);
+          playTone(880, 0.07, 'square', 0.045, 0.06);
+        },
+
+        // Start Mission Jingle (Mario Stage Start Fanfare)
+        stageStart() {
+          const notes = [
+            { f: 659.25, t: 0.00, d: 0.11 }, // E5
+            { f: 659.25, t: 0.13, d: 0.11 }, // E5
+            { f: 659.25, t: 0.27, d: 0.11 }, // E5
+            { f: 523.25, t: 0.40, d: 0.10 }, // C5
+            { f: 659.25, t: 0.51, d: 0.14 }, // E5
+            { f: 783.99, t: 0.68, d: 0.24 }, // G5
+            { f: 392.00, t: 0.96, d: 0.24 }  // G4
+          ];
+          notes.forEach(n => playTone(n.f, n.d, 'square', n.t, 0.08));
+        },
+
+        // Headlight / Thermal Switch (Mario Power-Up / Fireball Shoot)
+        switchToggle(isOn) {
+          if (isOn) {
+            playTone(440, 0.06, 'square', 0, 0.07, 1180);
+          } else {
+            playTone(980, 0.07, 'square', 0, 0.06, 360);
+          }
+        },
+
+        // Gripper Close / Open (Mario Jump / Pipe)
+        gripper(closing) {
+          if (closing) {
+            playTone(320, 0.14, 'square', 0, 0.08, 760);
+          } else {
+            playTone(620, 0.12, 'triangle', 0, 0.08, 260);
+          }
+        },
+
+        // Grabbed Victim Doll (Mario 1-UP Mushroom Arpeggio!)
+        grabDoll() {
+          const notes = [
+            { f: 659.25, t: 0.00, d: 0.09 }, // E5
+            { f: 783.99, t: 0.09, d: 0.09 }, // G5
+            { f: 1318.5, t: 0.18, d: 0.09 }, // E6
+            { f: 1046.5, t: 0.27, d: 0.09 }, // C6
+            { f: 1174.7, t: 0.36, d: 0.09 }, // D6
+            { f: 1568.0, t: 0.45, d: 0.16 }  // G6
+          ];
+          notes.forEach(n => playTone(n.f, n.d, 'square', n.t, 0.085));
+        },
+
+        // Rescued Doll at Safe Zone (Mario Coin Ding: B5 -> E6!)
+        coinRescue() {
+          playTone(987.77, 0.08, 'square', 0.00, 0.095); // B5
+          playTone(1318.51, 0.34, 'square', 0.08, 0.095); // E6
+        },
+
+        // Obstacle / River Bump (Mario Thud / Damage Low Buzz)
+        bump() {
+          const now = performance.now();
+          if (now - lastBumpTick < 260) return;
+          lastBumpTick = now;
+          playTone(180, 0.09, 'sawtooth', 0, 0.08, 85);
+          playTone(130, 0.11, 'square', 0.07, 0.07, 65);
+        },
+
+        // Robotic Arm Hydraulic Step (Retro Servo Tick)
+        armStep(up) {
+          const now = performance.now();
+          if (now - lastArmTick < 95) return;
+          lastArmTick = now;
+          const base = up ? 340 + state.armPitchDeg * 3 : 300 + state.armPitchDeg * 3;
+          playTone(base, 0.045, 'triangle', 0, 0.055, up ? base + 55 : base - 45);
+        },
+
+        // Motor Driving Chiptune Pulse (Subtle rhythmic engine chug)
+        motorPulse(speedMult) {
+          const now = performance.now();
+          const interval = Math.max(70, 145 / Math.max(0.5, speedMult));
+          if (now - lastMotorTick < interval) return;
+          lastMotorTick = now;
+          const freq = state.driveType === 'tracked' ? 95 : 125;
+          playTone(freq + Math.random() * 18, 0.04, 'triangle', 0, 0.032, freq * 0.85);
+        },
+
+        // All Dolls Rescued Victory Fanfare (Mario Course Clear!)
+        stageClear() {
+          const notes = [
+            { f: 392.00, t: 0.00, d: 0.10 }, // G4
+            { f: 523.25, t: 0.10, d: 0.10 }, // C5
+            { f: 659.25, t: 0.20, d: 0.10 }, // E5
+            { f: 783.99, t: 0.30, d: 0.10 }, // G5
+            { f: 1046.5, t: 0.40, d: 0.10 }, // C6
+            { f: 1318.5, t: 0.50, d: 0.18 }, // E6
+            { f: 1046.5, t: 0.70, d: 0.22 }, // C6
+            { f: 415.30, t: 0.96, d: 0.10 }, // Ab4
+            { f: 523.25, t: 1.06, d: 0.10 }, // C5
+            { f: 622.25, t: 1.16, d: 0.10 }, // Eb5
+            { f: 830.61, t: 1.26, d: 0.10 }, // Ab5
+            { f: 1046.5, t: 1.36, d: 0.10 }, // C6
+            { f: 1244.5, t: 1.46, d: 0.18 }, // Eb6
+            { f: 1046.5, t: 1.66, d: 0.22 }, // C6
+            { f: 466.16, t: 1.92, d: 0.10 }, // Bb4
+            { f: 587.33, t: 2.02, d: 0.10 }, // D5
+            { f: 698.46, t: 2.12, d: 0.10 }, // F5
+            { f: 932.33, t: 2.22, d: 0.10 }, // Bb5
+            { f: 1174.7, t: 2.32, d: 0.10 }, // D6
+            { f: 1396.9, t: 2.42, d: 0.16 }, // F6
+            { f: 1568.0, t: 2.62, d: 0.42 }  // G6
+          ];
+          notes.forEach(n => playTone(n.f, n.d, 'square', n.t, 0.085));
+        }
+      };
+    })();
+
+    const robotPhysics = {
+      position: new THREE.Vector3(0, 0, 12),
+      heading: Math.PI,
+      wheelSpin: 0
+    };
+
+    // ==========================================
+    // 2. THREE.JS SCENES, CAMERAS & RENDERERS
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcbe8f6);
+    scene.fog = new THREE.FogExp2(0xcbe8f6, 0.0085);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const mainCamera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 220);
+    const fpvCamera = new THREE.PerspectiveCamera(72, 16 / 9, 0.08, 160);
+    const armCamera = new THREE.PerspectiveCamera(65, 16 / 9, 0.05, 120);
+
+    const pipCanvas = document.getElementById('pip-canvas');
+    const pipRenderer = new THREE.WebGLRenderer({ canvas: pipCanvas, antialias: true });
+    pipRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Builder Showroom 3D Scene & Renderer
+    const builderHost = document.getElementById('builder-canvas-host');
+    const builderScene = new THREE.Scene();
+    builderScene.background = new THREE.Color(0xf1f5f9);
+    const builderCamera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100);
+    const builderRenderer = new THREE.WebGLRenderer({ antialias: true });
+    builderRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    builderRenderer.shadowMap.enabled = true;
+    builderRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    builderHost.appendChild(builderRenderer.domElement);
+
+    const builderOrbit = {
+      theta: 0.65,
+      phi: 1.08,
+      radius: 4.6,
+      autoRotate: true,
+      isDragging: false,
+      prevX: 0,
+      prevY: 0
+    };
+
+    const builderAmbient = new THREE.AmbientLight(0xffffff, 0.8);
+    builderScene.add(builderAmbient);
+    const builderDirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+    builderDirLight.position.set(5, 9, 6);
+    builderDirLight.castShadow = true;
+    builderScene.add(builderDirLight);
+
+    const showroomPedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.25, 0.16, 48),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+    );
+    showroomPedestal.position.y = -0.08;
+    showroomPedestal.receiveShadow = true;
+    builderScene.add(showroomPedestal);
+
+    const showroomRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.12, 2.26, 48),
+      new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide })
+    );
+    showroomRing.rotation.x = -Math.PI / 2;
+    showroomRing.position.y = 0.01;
+    builderScene.add(showroomRing);
+
+    const builderRobotPreviewHolder = new THREE.Group();
+    builderScene.add(builderRobotPreviewHolder);
+
+    // ==========================================
+    // 3. NATURAL TERRAIN, BRIDGE, TUNNEL & SMOKE ZONE
+    // ==========================================
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    dirLight.position.set(28, 46, 24);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 135;
+    const dCam = 48;
+    dirLight.shadow.camera.left = -dCam;
+    dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam;
+    dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+
+    const ARENA_HALF = 45;
+    const RIVER_Z_CENTER = 0;
+    const RIVER_HALF_WIDTH = 4.2;
+    const BRIDGE_X_CENTER = 0;
+    const BRIDGE_HALF_WIDTH = 2.6;
+    const TUNNEL_POS = { x: 18, z: -21 };
+    const TUNNEL_RADIUS = 2.35;
+    const TUNNEL_HALF_LEN = 5.5;
+    const SMOKE_ZONE = { x: -23, z: -22, radius: 11.5 };
+    const smokeParticles = [];
+
+    function getTerrainHeight(x, z) {
+      // River channel depression
+      const distRiver = Math.abs(z - RIVER_Z_CENTER);
+      if (distRiver < RIVER_HALF_WIDTH) {
+        if (Math.abs(x - BRIDGE_X_CENTER) <= BRIDGE_HALF_WIDTH) {
+          return 1.45; // Bridge deck height
+        }
+        return -0.65; // River bed
+      }
+
+      // Bridge approach ramps (z from 4.2 to 8.5 and -4.2 to -8.5)
+      if (Math.abs(x - BRIDGE_X_CENTER) <= BRIDGE_HALF_WIDTH && distRiver >= RIVER_HALF_WIDTH && distRiver <= 8.5) {
+        const t = 1 - (distRiver - RIVER_HALF_WIDTH) / (8.5 - RIVER_HALF_WIDTH);
+        return Math.max(0, t * 1.45);
+      }
+
+      // Flatten spawn & safe zone pads slightly
+      if (Math.hypot(x - 0, z - 12) < 4.5) return 0.05;
+      if (Math.hypot(x - (-22), z - 24) < 5.5) return 0.03;
+      if (Math.abs(x - TUNNEL_POS.x) < TUNNEL_RADIUS + 1.5 && Math.abs(z - TUNNEL_POS.z) < TUNNEL_HALF_LEN + 2.5) {
+        return 0.05;
+      }
+
+      // Rough rocky bumps & natural undulations
+      const macroHill = Math.sin(x * 0.11) * Math.cos(z * 0.11) * 0.42;
+      const rockyBumps = Math.sin(x * 0.65 + z * 0.4) * 0.14 + Math.cos(x * 0.45 - z * 0.7) * 0.13;
+      const fineGravel = Math.sin(x * 1.6) * Math.sin(z * 1.6) * 0.06;
+      return Math.max(-0.1, macroHill + rockyBumps + fineGravel);
+    }
+
+    function buildNaturalArena() {
+      // 1. Rough Natural Terrain Mesh with Vertex Colors
+      const groundGeo = new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2, 130, 130);
+      groundGeo.rotateX(-Math.PI / 2);
+      const posAttr = groundGeo.attributes.position;
+      const colors = [];
+      const cGrass = new THREE.Color(0x4d7c0f);
+      const cDirt = new THREE.Color(0x854d0e);
+      const cRock = new THREE.Color(0x64748b);
+      const cSand = new THREE.Color(0xd97706);
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vz = posAttr.getZ(i);
+        const vy = getTerrainHeight(vx, vz);
+        posAttr.setY(i, vy);
+
+        const c = new THREE.Color();
+        if (Math.abs(vz - RIVER_Z_CENTER) < RIVER_HALF_WIDTH + 1.2) {
+          c.copy(cSand);
+        } else if (vy > 0.38) {
+          c.copy(cRock).lerp(cDirt, 0.4);
+        } else if (Math.sin(vx * 0.5) * Math.cos(vz * 0.5) > 0.25) {
+          c.copy(cDirt).lerp(cGrass, 0.55);
+        } else {
+          c.copy(cGrass);
+        }
+        colors.push(c.r, c.g, c.b);
+      }
+      groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      groundGeo.computeVertexNormals();
+
+      const groundMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.92,
+        metalness: 0.04
+      });
+      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+
+      // 2. Flowing River Water Plane
+      const waterMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(ARENA_HALF * 2, RIVER_HALF_WIDTH * 2.1),
+        new THREE.MeshStandardMaterial({
+          color: 0x0ea5e9,
+          roughness: 0.2,
+          metalness: 0.15,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      waterMesh.rotation.x = -Math.PI / 2;
+      waterMesh.position.set(0, -0.32, RIVER_Z_CENTER);
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+
+      // 3. Realistic Rescue Truss & Wooden Plank Bridge Across the River
+      const bridgeGroup = new THREE.Group();
+      const woodMat1 = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82 });
+      const woodMat2 = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+      const bridgeSteelMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.3 });
+      const bridgeRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38, metalness: 0.25 });
+      const concretePierMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+
+      const bridgeW = BRIDGE_HALF_WIDTH * 2;
+      const deckTopY = 1.45;
+      const deckThick = 0.24;
+      const centerHalfLen = 4.5; // z from -4.5 to +4.5
+      const rampRun = 4.0;       // z from 4.5 to 8.5 (and -4.5 to -8.5)
+      const rampHypotenuse = Math.hypot(deckTopY, rampRun);
+      const rampAngle = Math.atan2(deckTopY, rampRun);
+
+      // Main Steel I-Beams Under Center Deck
+      [-BRIDGE_HALF_WIDTH + 0.35, 0, BRIDGE_HALF_WIDTH - 0.35].forEach(bx => {
+        const beam = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.34, centerHalfLen * 2 + 0.15),
+          bridgeSteelMat
+        );
+        beam.position.set(bx, deckTopY - deckThick - 0.14, RIVER_Z_CENTER);
+        beam.castShadow = true;
+        bridgeGroup.add(beam);
+      });
+
+      // Individual Wooden Deck Planks (Center Span)
+      const centerPlankCount = 22;
+      const centerPlankStep = (centerHalfLen * 2) / centerPlankCount;
+      for (let i = 0; i < centerPlankCount; i++) {
+        const pz = -centerHalfLen + centerPlankStep * (i + 0.5);
+        const plank = new THREE.Mesh(
+          new THREE.BoxGeometry(bridgeW - 0.16, deckThick, centerPlankStep * 0.86),
+          i % 2 === 0 ? woodMat1 : woodMat2
+        );
+        plank.position.set(BRIDGE_X_CENTER, deckTopY - deckThick / 2, pz);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        bridgeGroup.add(plank);
+      }
+
+      // Seamless Connected North & South Approach Ramps with Wooden Slats & Under-Beams
+      [-1, 1].forEach(dir => {
+        // dir = -1 (North ramp: z = -4.5 to -8.5), dir = +1 (South ramp: z = +4.5 to +8.5)
+        const rampPivot = new THREE.Group();
+        rampPivot.position.set(BRIDGE_X_CENTER, deckTopY, dir * centerHalfLen);
+        // Rotate so local +Z goes outward along dir and downward to y=0
+        rampPivot.rotation.x = dir * rampAngle;
+
+        // Ramp Steel Side Stringers
+        [-BRIDGE_HALF_WIDTH + 0.25, BRIDGE_HALF_WIDTH - 0.25].forEach(sx => {
+          const stringer = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.28, rampHypotenuse),
+            bridgeSteelMat
+          );
+          stringer.position.set(sx, -deckThick - 0.1, dir * (rampHypotenuse / 2));
+          stringer.castShadow = true;
+          rampPivot.add(stringer);
+        });
+
+        // Ramp Wooden Planks
+        const rampPlanks = 11;
+        const rStep = rampHypotenuse / rampPlanks;
+        for (let k = 0; k < rampPlanks; k++) {
+          const distAlong = rStep * (k + 0.5);
+          const rPlank = new THREE.Mesh(
+            new THREE.BoxGeometry(bridgeW - 0.16, deckThick, rStep * 0.85),
+            k % 2 === 0 ? woodMat1 : woodMat2
+          );
+          rPlank.position.set(0, -deckThick / 2, dir * distAlong);
+          rPlank.castShadow = true;
+          rPlank.receiveShadow = true;
+          rampPivot.add(rPlank);
+        }
+
+        // Ramp Side Guardrails (sloped continuously down to ground)
+        [-BRIDGE_HALF_WIDTH + 0.14, BRIDGE_HALF_WIDTH - 0.14].forEach(rx => {
+          const rTopRail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 0.12, rampHypotenuse),
+            bridgeRedMat
+          );
+          rTopRail.position.set(rx, 0.62, dir * (rampHypotenuse / 2));
+          rTopRail.castShadow = true;
+          rampPivot.add(rTopRail);
+
+          const rMidRail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.1, 0.08, rampHypotenuse),
+            bridgeSteelMat
+          );
+          rMidRail.position.set(rx, 0.32, dir * (rampHypotenuse / 2));
+          rampPivot.add(rMidRail);
+
+          // Ramp vertical posts + entry beacon bollard
+          [0.35, 0.72, 0.98].forEach((frac, pIdx) => {
+            const post = new THREE.Mesh(
+              new THREE.BoxGeometry(0.16, 0.72, 0.16),
+              pIdx === 2 ? bridgeRedMat : bridgeSteelMat
+            );
+            post.position.set(rx, 0.32, dir * (rampHypotenuse * frac));
+            post.castShadow = true;
+            rampPivot.add(post);
+
+            if (pIdx === 2) {
+              const bollardCap = new THREE.Mesh(
+                new THREE.SphereGeometry(0.13, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+              );
+              bollardCap.position.set(rx, 0.74, dir * (rampHypotenuse * frac));
+              rampPivot.add(bollardCap);
+            }
+          });
+        });
+
+        bridgeGroup.add(rampPivot);
+      });
+
+      // Center Span Steel Truss Side Frames & River Concrete Piers
+      [-BRIDGE_HALF_WIDTH + 0.14, BRIDGE_HALF_WIDTH - 0.14].forEach(rx => {
+        // Top & Mid Horizontal Guardrails
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, centerHalfLen * 2 + 0.1), bridgeRedMat);
+        topRail.position.set(rx, deckTopY + 0.68, RIVER_Z_CENTER);
+        topRail.castShadow = true;
+        bridgeGroup.add(topRail);
+
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, centerHalfLen * 2), bridgeSteelMat);
+        midRail.position.set(rx, deckTopY + 0.34, RIVER_Z_CENTER);
+        bridgeGroup.add(midRail);
+
+        // Vertical Truss Posts + Concrete Foundation Footings in River
+        const postZs = [-4.4, -2.2, 0, 2.2, 4.4];
+        postZs.forEach((pz, idx) => {
+          const upperPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.18), bridgeSteelMat);
+          upperPost.position.set(rx, deckTopY + 0.36, pz);
+          upperPost.castShadow = true;
+          bridgeGroup.add(upperPost);
+
+          // Support Column extending down into river bed
+          const legCol = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.8, 12), bridgeSteelMat);
+          legCol.position.set(rx, deckTopY - 1.55, pz);
+          legCol.castShadow = true;
+          bridgeGroup.add(legCol);
+
+          // Concrete Pier Base in Water
+          const pierBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.1, 12), concretePierMat);
+          pierBase.position.set(rx, -0.85, pz);
+          bridgeGroup.add(pierBase);
+
+          // Diagonal Truss Braces between adjacent posts
+          if (idx < postZs.length - 1) {
+            const nextZ = postZs[idx + 1];
+            const midZ = (pz + nextZ) / 2;
+            const spanZ = nextZ - pz;
+            const diagLen = Math.hypot(spanZ, 0.68);
+            const diagAngle = Math.atan2(0.68, spanZ) * (idx % 2 === 0 ? 1 : -1);
+
+            const brace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, diagLen), bridgeRedMat);
+            brace.position.set(rx, deckTopY + 0.36, midZ);
+            brace.rotation.x = diagAngle;
+            bridgeGroup.add(brace);
+          }
+        });
+      });
+
+      scene.add(bridgeGroup);
+
+      // 4. Crawl-Through Culvert Tunnel
+      const tunnelGroup = new THREE.Group();
+      tunnelGroup.position.set(TUNNEL_POS.x, 0, TUNNEL_POS.z);
+
+      const concreteMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      });
+      const tunnelArchGeo = new THREE.CylinderGeometry(
+        TUNNEL_RADIUS, TUNNEL_RADIUS, TUNNEL_HALF_LEN * 2, 32, 1, true, -Math.PI * 0.5, Math.PI
+      );
+      tunnelArchGeo.rotateZ(Math.PI / 2);
+      tunnelArchGeo.rotateY(Math.PI / 2);
+
+      const tunnelArch = new THREE.Mesh(tunnelArchGeo, concreteMat);
+      tunnelArch.castShadow = true;
+      tunnelArch.receiveShadow = true;
+      tunnelGroup.add(tunnelArch);
+
+      const tunnelFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(TUNNEL_RADIUS * 1.9, 0.08, TUNNEL_HALF_LEN * 2),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+      );
+      tunnelFloor.position.y = 0.04;
+      tunnelFloor.receiveShadow = true;
+      tunnelGroup.add(tunnelFloor);
+
+      [-TUNNEL_HALF_LEN, TUNNEL_HALF_LEN].forEach(ez => {
+        const portalRing = new THREE.Mesh(
+          new THREE.TorusGeometry(TUNNEL_RADIUS, 0.16, 12, 32, Math.PI),
+          bridgeRedMat
+        );
+        portalRing.position.z = ez;
+        tunnelGroup.add(portalRing);
+      });
+
+      const tunnelLight = new THREE.PointLight(0xfef08a, 0.9, 12);
+      tunnelLight.position.set(0, TUNNEL_RADIUS - 0.5, 0);
+      tunnelGroup.add(tunnelLight);
+      scene.add(tunnelGroup);
+
+      // 5. Perimeter Natural Cliff & Safety Fence
+      const fenceMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+      const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+      const wallPositions = [
+        { x: 0, z: -ARENA_HALF, w: ARENA_HALF * 2, d: 0.6 },
+        { x: 0, z: ARENA_HALF, w: ARENA_HALF * 2, d: 0.6 },
+        { x: -ARENA_HALF, z: 0, w: 0.6, d: ARENA_HALF * 2 },
+        { x: ARENA_HALF, z: 0, w: 0.6, d: ARENA_HALF * 2 }
+      ];
+      wallPositions.forEach(wp => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(wp.w, 0.9, wp.d), fenceMat);
+        rail.position.set(wp.x, 0.45, wp.z);
+        rail.castShadow = true;
+        scene.add(rail);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(wp.w + 0.1, 0.35, wp.d + 0.1), postMat);
+        base.position.set(wp.x, 0.17, wp.z);
+        scene.add(base);
+      });
+
+      // 6. Green-White Rescue Drop-Off Safe Zone
+      const safeZoneGroup = new THREE.Group();
+      safeZoneGroup.position.set(-22, 0.03, 24);
+
+      const safePad = new THREE.Mesh(
+        new THREE.BoxGeometry(8.5, 0.06, 8.5),
+        new THREE.MeshStandardMaterial({ color: 0xdcfce7, roughness: 0.7 })
+      );
+      safePad.receiveShadow = true;
+      safeZoneGroup.add(safePad);
+
+      const safeBorderMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.1, 0.25), safeBorderMat);
+      b1.position.set(0, 0.04, 4.25);
+      const b2 = b1.clone(); b2.position.z = -4.25;
+      const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 8.7), safeBorderMat);
+      b3.position.set(4.25, 0.04, 0);
+      const b4 = b3.clone(); b4.position.x = -4.25;
+      safeZoneGroup.add(b1, b2, b3, b4);
+
+      const crossMat = new THREE.MeshBasicMaterial({ color: 0x15803d });
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.9), crossMat);
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 3.2), crossMat);
+      crossH.position.y = 0.03;
+      crossV.position.y = 0.03;
+      safeZoneGroup.add(crossH, crossV);
+
+      const beaconPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.12, 3.5, 12),
+        postMat
+      );
+      beaconPole.position.set(-3.8, 1.75, -3.8);
+      safeZoneGroup.add(beaconPole);
+
+      const beaconOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e })
+      );
+      beaconOrb.position.set(-3.8, 3.6, -3.8);
+      safeZoneGroup.add(beaconOrb);
+      scene.add(safeZoneGroup);
+
+      // 7. Hazardous Smoke & Toxic Fog Zone (North-West Sector)
+      const smokeZoneGroup = new THREE.Group();
+      smokeZoneGroup.position.set(SMOKE_ZONE.x, 0, SMOKE_ZONE.z);
+
+      // Hazard Perimeter Ring on Ground
+      const hazardRing = new THREE.Mesh(
+        new THREE.RingGeometry(SMOKE_ZONE.radius - 0.35, SMOKE_ZONE.radius, 48),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+      );
+      hazardRing.rotation.x = -Math.PI / 2;
+      hazardRing.position.y = getTerrainHeight(SMOKE_ZONE.x, SMOKE_ZONE.z) + 0.15;
+      smokeZoneGroup.add(hazardRing);
+
+      // Hazard Warning Beacon Pillars around Smoke Zone
+      const warnMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
+      for (let a = 0; a < 6; a++) {
+        const ang = (a / 6) * Math.PI * 2;
+        const px = Math.cos(ang) * (SMOKE_ZONE.radius - 0.3);
+        const pz = Math.sin(ang) * (SMOKE_ZONE.radius - 0.3);
+        const py = getTerrainHeight(SMOKE_ZONE.x + px, SMOKE_ZONE.z + pz);
+
+        const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.2, 10), warnMat);
+        pylon.position.set(px, py + 1.1, pz);
+        pylon.castShadow = true;
+        smokeZoneGroup.add(pylon);
+
+        const flashLamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        flashLamp.position.set(px, py + 2.3, pz);
+        smokeZoneGroup.add(flashLamp);
+      }
+
+      // Volumetric-style Layered Smoke Clouds inside Hazard Zone
+      const smokeCloudMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        roughness: 1.0,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false
+      });
+
+      for (let s = 0; s < 38; s++) {
+        const r = Math.sqrt(Math.random()) * (SMOKE_ZONE.radius - 1.5);
+        const theta = Math.random() * Math.PI * 2;
+        const sx = Math.cos(theta) * r;
+        const sz = Math.sin(theta) * r;
+        const sy = getTerrainHeight(SMOKE_ZONE.x + sx, SMOKE_ZONE.z + sz);
+        const cloudRadius = 1.6 + Math.random() * 2.1;
+
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(cloudRadius, 1), smokeCloudMat);
+        const baseY = sy + 0.9 + Math.random() * 2.4;
+        puff.position.set(sx, baseY, sz);
+        puff.scale.set(1.3, 0.75, 1.3);
+        smokeZoneGroup.add(puff);
+        smokeParticles.push({
+          mesh: puff,
+          baseY,
+          speed: 0.6 + Math.random() * 0.9,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      scene.add(smokeZoneGroup);
+    }
+
+    buildNaturalArena();
+
+    // ==========================================
+    // 4. FOREST MAZE CORRIDORS & NATURAL OBSTACLES
+    // ==========================================
+    const obstacleColliders = [];
+    const mazeWallBoxes = [];
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+    const treeLeafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+    const treeLeafMat2 = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75 });
+    const hedgeBushMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
+
+    // Create an impenetrable dense forest wall segment (trees + undergrowth bushes + AABB collider)
+    function addForestMazeWall(x1, z1, x2, z2, halfThick = 1.35) {
+      const minX = Math.min(x1, x2) - halfThick;
+      const maxX = Math.max(x1, x2) + halfThick;
+      const minZ = Math.min(z1, z2) - halfThick;
+      const maxZ = Math.max(z1, z2) + halfThick;
+      mazeWallBoxes.push({ minX, maxX, minZ, maxZ });
+
+      const dist = Math.hypot(x2 - x1, z2 - z1);
+      const steps = Math.max(1, Math.round(dist / 2.5));
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const wx = x1 + (x2 - x1) * t;
+        const wz = z1 + (z2 - z1) * t;
+        const wy = getTerrainHeight(wx, wz);
+
+        // Dense undergrowth hedge block so robot cannot squeeze between trunks
+        const bush = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(halfThick * 1.15, 1),
+          hedgeBushMat
+        );
+        bush.position.set(wx, wy + 0.85, wz);
+        bush.scale.set(1.15, 0.85, 1.15);
+        bush.rotation.y = (wx + wz) * 0.7;
+        bush.castShadow = true;
+        bush.receiveShadow = true;
+        scene.add(bush);
+
+        // Tall Pine/Forest Tree rising out of the maze wall
+        const scale = 1.05 + ((Math.abs(Math.sin(wx * 0.5 + wz * 0.3))) * 0.35);
+        const tree = new THREE.Group();
+        tree.position.set(wx, wy, wz);
+
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28 * scale, 0.42 * scale, 2.5 * scale, 8),
+          treeTrunkMat
+        );
+        trunk.position.y = 1.25 * scale;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const cone1 = new THREE.Mesh(new THREE.ConeGeometry(1.65 * scale, 2.9 * scale, 9), treeLeafMat1);
+        cone1.position.y = 3.1 * scale;
+        cone1.castShadow = true;
+        tree.add(cone1);
+
+        const cone2 = new THREE.Mesh(new THREE.ConeGeometry(1.2 * scale, 2.2 * scale, 9), treeLeafMat2);
+        cone2.position.y = 4.45 * scale;
+        cone2.castShadow = true;
+        tree.add(cone2);
+
+        scene.add(tree);
+      }
+    }
+
+    function addRockObstacle(x, z, radius = 1.1) {
+      const y = getTerrainHeight(x, z);
+      const rockGeo = new THREE.DodecahedronGeometry(radius, 1);
+      const rock = new THREE.Mesh(rockGeo, rockMat);
+      rock.position.set(x, y + radius * 0.55, z);
+      rock.scale.set(1.15, 0.78, 1.0);
+      rock.rotation.set(x * 0.3, z * 0.5, 0.2);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      scene.add(rock);
+
+      obstacleColliders.push({ x, z, radius: radius * 0.92 });
+    }
+
+    // Build Forest Maze Layout (Prevents cutting across the map; forces winding forest paths)
+    const forestMazeWalls = [
+      // === SOUTH BANK MAZE (Start at (0, 12) -> Must wind East & South-West to reach Bridge or Safe Zone (-22, 24)) ===
+      // Barrier immediately West of Start forcing robot to drive East first
+      { x1: -6.5, z1: 6.5,  x2: -6.5, z2: 24.0 },
+      // East corridor divider creating S-bend toward the Bridge
+      { x1: 7.0,  z1: 11.5, x2: 7.0,  z2: 28.0 },
+      { x1: 7.0,  z1: 28.0, x2: 24.0, z2: 28.0 },
+      { x1: 17.5, z1: 7.5,  x2: 17.5, z2: 20.5 },
+      { x1: 27.5, z1: 14.0, x2: 39.0, z2: 14.0 },
+      // South-West maze walls guarding the Safe Zone (-22, 24) from South/East shortcut
+      { x1: -6.5, z1: 31.5, x2: -29.0, z2: 31.5 },
+      { x1: -15.5, z1: 14.5, x2: -32.0, z2: 14.5 },
+      { x1: -32.0, z1: 14.5, x2: -32.0, z2: 25.0 },
+
+      // === NORTH BANK MAZE (After crossing Bridge at (0, -6.5) -> Branching paths to Smoke Zone & Culvert Tunnel) ===
+      // Central North divider separating West Smoke Sector and East Tunnel Sector
+      { x1: -6.5, z1: -12.5, x2: -6.5, z2: -28.5 },
+      { x1: 6.5,  z1: -7.5,  x2: 6.5,  z2: -24.5 },
+      // Winding corridor leading into North-East Culvert Tunnel (18, -21)
+      { x1: 6.5,  z1: -24.5, x2: 13.0, z2: -24.5 },
+      { x1: 14.5, z1: -32.5, x2: 33.0, z2: -32.5 },
+      { x1: 25.0, z1: -12.0, x2: 38.0, z2: -12.0 },
+      { x1: 25.0, z1: -12.0, x2: 25.0, z2: -25.0 },
+      // Winding corridor leading into North-West Hazardous Smoke Zone (-23, -22)
+      { x1: -6.5, z1: -28.5, x2: -16.0, z2: -28.5 },
+      { x1: -14.5, z1: -12.5, x2: -31.0, z2: -12.5 },
+      { x1: -34.5, z1: -18.0, x2: -34.5, z2: -34.0 }
+    ];
+
+    forestMazeWalls.forEach(w => addForestMazeWall(w.x1, w.z1, w.x2, w.z2, 1.35));
+
+    // Additional scattered boulders inside maze corridors for technical driving
+    const scatteredRocks = [
+      { x: 12.2, z: 23.0, r: 1.05 },
+      { x: 24.5, z: 21.5, r: 1.1 },
+      { x: -13.5, z: 22.5, r: 1.0 },
+      { x: 11.5, z: -15.5, r: 1.05 },
+      { x: -12.0, z: -21.0, r: 1.0 },
+      { x: 2.0, z: -34.0, r: 1.15 }
+    ];
+    scatteredRocks.forEach(item => addRockObstacle(item.x, item.z, item.r));
+
+    // ==========================================
+    // 5. MODULAR RESCUE ROBOT 3D BUILDER
+    // ==========================================
+    const robotGroup = new THREE.Group();
+    scene.add(robotGroup);
+
+    let wheelsList = [];
+    let armPivotGroup = null;
+    let armForearmGroup = null;
+    let hydraulicBoomPiston = null;
+    let hydraulicStickPiston = null;
+    let leftClawMesh = null;
+    let rightClawMesh = null;
+    let gripAnchorPoint = null;
+    let headLightSpot = null;
+    let frontBumperSpotLeft = null;
+    let frontBumperSpotRight = null;
+    let frontHeadlightBeams = [];
+    let frontBulbMeshes = [];
+    let topMastPanGroup = null;
+    let topMastTiltGroup = null;
+
+    function getChassisDimensions() {
+      if (state.chassisSize === 'compact') return { w: 1.45, h: 0.52, l: 1.85 };
+      if (state.chassisSize === 'heavy')   return { w: 2.05, h: 0.72, l: 2.65 };
+      return { w: 1.75, h: 0.62, l: 2.25 };
+    }
+
+    function getPalette() {
+      if (state.colorScheme === 'red-white') {
+        return { primary: 0xdc2626, secondary: 0xffffff, accent: 0x1e293b };
+      }
+      if (state.colorScheme === 'slate-red') {
+        return { primary: 0x1e293b, secondary: 0xdc2626, accent: 0xf8fafc };
+      }
+      if (state.colorScheme === 'amber-black') {
+        return { primary: 0xf59e0b, secondary: 0x1e293b, accent: 0xffffff };
+      }
+      if (state.colorScheme === 'emerald-white') {
+        return { primary: 0x059669, secondary: 0xffffff, accent: 0x1e293b };
+      }
+      return { primary: 0xffffff, secondary: 0xdc2626, accent: 0x1e293b };
+    }
+
+    function rebuildRobotModel() {
+      while (robotGroup.children.length > 0) {
+        robotGroup.remove(robotGroup.children[0]);
+      }
+      wheelsList = [];
+
+      const dim = getChassisDimensions();
+      const pal = getPalette();
+
+      const primaryMat = new THREE.MeshStandardMaterial({ color: pal.primary, roughness: 0.35, metalness: 0.15 });
+      const secondaryMat = new THREE.MeshStandardMaterial({ color: pal.secondary, roughness: 0.35, metalness: 0.2 });
+      const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+
+      const wheelRadiusMap = { small: 0.30, medium: 0.42, large: 0.55, xl: 0.68 };
+      const activeWheelRadius = state.driveType === 'tracked' ? 0.42 : wheelRadiusMap[state.wheelSize];
+      const groundClearance = state.driveType === 'tracked' ? 0.54 : (activeWheelRadius + 0.12);
+      const bodyY = groundClearance + dim.h / 2;
+
+      // 1. Main Chassis Body (Supports 3 Distinct Body Shapes)
+      if (state.bodyStyle === 'armored') {
+        // Sloped Armored Rescue Hull (Chamfered Front & Rear Glacis)
+        const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(dim.w, dim.h * 0.52, dim.l), primaryMat);
+        lowerHull.position.y = groundClearance + dim.h * 0.26;
+        lowerHull.castShadow = true;
+        lowerHull.receiveShadow = true;
+        robotGroup.add(lowerHull);
+
+        const upperCabin = new THREE.Mesh(
+          new THREE.CylinderGeometry(dim.w * 0.44, dim.w * 0.55, dim.h * 0.52, 4),
+          primaryMat
+        );
+        upperCabin.rotation.y = Math.PI / 4;
+        upperCabin.scale.set(1.25, 1, dim.l / dim.w);
+        upperCabin.position.y = groundClearance + dim.h * 0.76;
+        upperCabin.castShadow = true;
+        robotGroup.add(upperCabin);
+
+        // Side Armor Skirts
+        [-dim.w * 0.51, dim.w * 0.51].forEach(sx => {
+          const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.06, dim.h * 0.36, dim.l * 0.88), secondaryMat);
+          skirt.position.set(sx, groundClearance + dim.h * 0.34, 0);
+          skirt.castShadow = true;
+          robotGroup.add(skirt);
+        });
+      } else if (state.bodyStyle === 'buggy') {
+        // Tubular Roll-Cage Off-Road Rescue Frame
+        const basePan = new THREE.Mesh(new THREE.BoxGeometry(dim.w, dim.h * 0.34, dim.l), primaryMat);
+        basePan.position.y = groundClearance + dim.h * 0.17;
+        basePan.castShadow = true;
+        basePan.receiveShadow = true;
+        robotGroup.add(basePan);
+
+        const batteryPack = new THREE.Mesh(new THREE.BoxGeometry(dim.w * 0.72, dim.h * 0.42, dim.l * 0.56), secondaryMat);
+        batteryPack.position.set(0, groundClearance + dim.h * 0.52, dim.l * 0.12);
+        batteryPack.castShadow = true;
+        robotGroup.add(batteryPack);
+
+        // Roll-bar Pillars & Top Roof Bars
+        const cageTopY = groundClearance + dim.h + 0.06;
+        [-dim.w * 0.44, dim.w * 0.44].forEach(rx => {
+          const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, dim.l * 0.78, 10), secondaryMat);
+          topRail.rotation.x = Math.PI / 2;
+          topRail.position.set(rx, cageTopY, 0.05);
+          topRail.castShadow = true;
+          robotGroup.add(topRail);
+
+          [-dim.l * 0.34, dim.l * 0.42].forEach(rz => {
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, dim.h * 0.82, 10), darkMetalMat);
+            pillar.position.set(rx, groundClearance + dim.h * 0.62, rz);
+            pillar.castShadow = true;
+            robotGroup.add(pillar);
+          });
+        });
+      } else {
+        // Classic Rescue Box Body
+        const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(dim.w, dim.h, dim.l), primaryMat);
+        bodyMesh.position.y = bodyY;
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        robotGroup.add(bodyMesh);
+
+        const stripeMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(dim.w + 0.04, dim.h * 0.28, dim.l + 0.04),
+          secondaryMat
+        );
+        stripeMesh.position.y = bodyY;
+        robotGroup.add(stripeMesh);
+      }
+
+      const bumperMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(dim.w * 0.92, 0.22, 0.18),
+        secondaryMat
+      );
+      bumperMesh.position.set(0, groundClearance - 0.05, -dim.l / 2 - 0.06);
+      bumperMesh.castShadow = true;
+      robotGroup.add(bumperMesh);
+
+      // Front Bumper Dual High-Intensity Fog/Smoke Headlights
+      frontHeadlightBeams = [];
+      frontBulbMeshes = [];
+      const bulbMat = new THREE.MeshBasicMaterial({ color: state.headlightOn ? 0xfef08a : 0x334155 });
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xfef9c3,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      [-dim.w * 0.34, dim.w * 0.34].forEach((hx, idx) => {
+        const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 14), darkMetalMat);
+        housing.rotation.x = Math.PI / 2;
+        housing.position.set(hx, bodyY - dim.h * 0.18, -dim.l / 2 - 0.05);
+        robotGroup.add(housing);
+
+        const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.095, 14), bulbMat);
+        bulb.rotation.y = Math.PI;
+        bulb.position.set(hx, bodyY - dim.h * 0.18, -dim.l / 2 - 0.125);
+        robotGroup.add(bulb);
+        frontBulbMeshes.push(bulb);
+
+        // Volumetric Light Cone for Fog/Smoke Visibility
+        const beamGeo = new THREE.ConeGeometry(1.55, 7.5, 20, 1, true);
+        beamGeo.rotateX(-Math.PI / 2);
+        const beamCone = new THREE.Mesh(beamGeo, beamMat);
+        beamCone.position.set(hx, bodyY - dim.h * 0.22, -dim.l / 2 - 3.85);
+        beamCone.visible = state.headlightOn;
+        robotGroup.add(beamCone);
+        frontHeadlightBeams.push(beamCone);
+
+        const spot = new THREE.SpotLight(0xfffbeb, state.headlightOn ? 2.2 : 0, 32, Math.PI / 4.2, 0.4);
+        spot.position.set(hx, bodyY - dim.h * 0.15, -dim.l / 2 - 0.15);
+        spot.target.position.set(hx * 1.2, bodyY - 0.8, -dim.l / 2 - 12);
+        robotGroup.add(spot);
+        robotGroup.add(spot.target);
+        if (idx === 0) frontBumperSpotLeft = spot;
+        else frontBumperSpotRight = spot;
+      });
+      // 2. Top Roof Mast Camera (Elevated Pan-Tilt Turret on Roof for Clear Forward View)
+      const mastHeight = 0.68;
+      const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, mastHeight, 12), darkMetalMat);
+      mastPole.position.set(0, bodyY + dim.h / 2 + mastHeight / 2, -dim.l * 0.08);
+      mastPole.castShadow = true;
+      robotGroup.add(mastPole);
+
+      topMastPanGroup = new THREE.Group();
+      topMastPanGroup.position.set(0, bodyY + dim.h / 2 + mastHeight + 0.04, -dim.l * 0.08);
+      robotGroup.add(topMastPanGroup);
+
+      topMastTiltGroup = new THREE.Group();
+      topMastPanGroup.add(topMastTiltGroup);
+
+      const camHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.24), darkMetalMat);
+      camHousing.castShadow = true;
+      topMastTiltGroup.add(camHousing);
+
+      const roofLed = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.09, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      roofLed.position.set(0, 0.14, -0.13);
+      topMastTiltGroup.add(roofLed);
+
+      headLightSpot = new THREE.SpotLight(0xffffff, state.headlightOn ? 1.8 : 0, 36, Math.PI / 3.6, 0.42);
+      headLightSpot.position.set(0, 0.05, -0.2);
+      headLightSpot.target.position.set(0, -0.8, -14);
+      topMastTiltGroup.add(headLightSpot);
+      topMastTiltGroup.add(headLightSpot.target);
+
+      fpvCamera.position.set(0, 0.14, -0.22);
+      fpvCamera.lookAt(0, -0.25, -10);
+      topMastTiltGroup.add(fpvCamera);
+
+      // 3. Locomotion System (2/4/6/8 Wheels with Sizes OR Curved 2/4/6 Tracks with Shapes & Angle)
+      const wheelRadius = activeWheelRadius;
+      const wheelWidth = Math.max(0.24, wheelRadius * 0.66);
+      const trackX = dim.w / 2 + wheelWidth / 2 + 0.04;
+
+      function createWheelMesh(r, w) {
+        const wGroup = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 28), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        tire.castShadow = true;
+        wGroup.add(tire);
+
+        // Tire tread lugs for realism
+        const lugCount = 10;
+        for (let i = 0; i < lugCount; i++) {
+          const ang = (i / lugCount) * Math.PI * 2;
+          const lug = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.04, 0.08), darkMetalMat);
+          lug.position.set(0, Math.cos(ang) * (r + 0.01), Math.sin(ang) * (r + 0.01));
+          lug.rotation.x = -ang;
+          wGroup.add(lug);
+        }
+
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.56, w + 0.02, 18), secondaryMat);
+        rim.rotation.z = Math.PI / 2;
+        wGroup.add(rim);
+
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, r * 0.9, 0.08), darkMetalMat);
+        wGroup.add(spoke);
+        return wGroup;
+      }
+
+      // Helper: Build Realistic Curved Tracked Pod (Extruded Smooth Curved Loop + Rollers + Treads)
+      function createCurvedTrackPod(podLen, podHeight, podWidth, shapeType, tiltDeg) {
+        const podGroup = new THREE.Group();
+        const rEnd = podHeight * 0.48;
+        const halfSpan = Math.max(0.2, podLen / 2 - rEnd);
+
+        // Build smooth 2D closed profile in (Z, Y) plane then extrude along X
+        const outerShape = new THREE.Shape();
+        const innerHole = new THREE.Path();
+        const wallThick = 0.095;
+
+        if (shapeType === 'triangle') {
+          // High-Clearance Triangular Tank Track (Curved Corners)
+          const topY = podHeight * 0.62;
+          const botY = -podHeight * 0.38;
+          const rCorner = Math.min(0.22, rEnd * 0.72);
+
+          outerShape.moveTo(-halfSpan, botY - rCorner);
+          outerShape.lineTo(halfSpan, botY - rCorner);
+          outerShape.absarc(halfSpan, botY, rCorner, -Math.PI / 2, 0.35, false);
+          outerShape.lineTo(0.18, topY + rCorner * 0.6);
+          outerShape.absarc(0, topY, rCorner * 1.1, 0.35, Math.PI - 0.35, false);
+          outerShape.lineTo(-halfSpan - rCorner * 0.9, botY + rCorner * 0.3);
+          outerShape.absarc(-halfSpan, botY, rCorner, Math.PI - 0.35, Math.PI * 1.5, false);
+
+          const inR = Math.max(0.06, rCorner - wallThick);
+          innerHole.moveTo(-halfSpan + 0.05, botY - inR);
+          innerHole.lineTo(halfSpan - 0.05, botY - inR);
+          innerHole.absarc(halfSpan - 0.05, botY, inR, -Math.PI / 2, 0.35, false);
+          innerHole.lineTo(0.12, topY + inR * 0.5);
+          innerHole.absarc(0, topY - 0.02, inR, 0.35, Math.PI - 0.35, false);
+          innerHole.lineTo(-halfSpan + 0.05 - inR * 0.9, botY + inR * 0.3);
+          innerHole.absarc(-halfSpan + 0.05, botY, inR, Math.PI - 0.35, Math.PI * 1.5, false);
+        } else if (shapeType === 'trapezoid') {
+          // Angled Climbing Trapezoid Track (Raised front nose)
+          const rFront = rEnd * 0.85;
+          const rRear = rEnd * 0.95;
+          const frontY = podHeight * 0.16;
+          const rearY = -podHeight * 0.06;
+
+          outerShape.moveTo(-halfSpan, frontY - rFront);
+          outerShape.lineTo(halfSpan, rearY - rRear);
+          outerShape.absarc(halfSpan, rearY, rRear, -Math.PI / 2, Math.PI / 2, false);
+          outerShape.lineTo(-halfSpan, frontY + rFront);
+          outerShape.absarc(-halfSpan, frontY, rFront, Math.PI / 2, Math.PI * 1.5, false);
+
+          const inRf = Math.max(0.08, rFront - wallThick);
+          const inRr = Math.max(0.08, rRear - wallThick);
+          innerHole.moveTo(-halfSpan, frontY - inRf);
+          innerHole.lineTo(halfSpan, rearY - inRr);
+          innerHole.absarc(halfSpan, rearY, inRr, -Math.PI / 2, Math.PI / 2, false);
+          innerHole.lineTo(-halfSpan, frontY + inRf);
+          innerHole.absarc(-halfSpan, frontY, inRf, Math.PI / 2, Math.PI * 1.5, false);
+        } else {
+          // Classic Smooth Curved Oval Caterpillar Track
+          outerShape.moveTo(-halfSpan, -rEnd);
+          outerShape.lineTo(halfSpan, -rEnd);
+          outerShape.absarc(halfSpan, 0, rEnd, -Math.PI / 2, Math.PI / 2, false);
+          outerShape.lineTo(-halfSpan, rEnd);
+          outerShape.absarc(-halfSpan, 0, rEnd, Math.PI / 2, Math.PI * 1.5, false);
+
+          const inR = Math.max(0.08, rEnd - wallThick);
+          innerHole.moveTo(-halfSpan, -inR);
+          innerHole.lineTo(halfSpan, -inR);
+          innerHole.absarc(halfSpan, 0, inR, -Math.PI / 2, Math.PI / 2, false);
+          innerHole.lineTo(-halfSpan, inR);
+          innerHole.absarc(-halfSpan, 0, inR, Math.PI / 2, Math.PI * 1.5, false);
+        }
+
+        outerShape.holes.push(innerHole);
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(outerShape, {
+          depth: podWidth,
+          bevelEnabled: true,
+          bevelSegments: 3,
+          steps: 1,
+          bevelSize: 0.02,
+          bevelThickness: 0.02,
+          curveSegments: 24
+        });
+        // Rotate so shape (X=Z, Y=Y) extrudes along X centered at 0
+        extrudeGeo.rotateY(Math.PI / 2);
+        extrudeGeo.translate(-podWidth / 2, 0, 0);
+
+        const beltMesh = new THREE.Mesh(extrudeGeo, tireMat);
+        beltMesh.castShadow = true;
+        beltMesh.receiveShadow = true;
+        podGroup.add(beltMesh);
+
+        // Add Grouser Tread Pads along the curved perimeter
+        const perimeterPts = outerShape.getSpacedPoints(26);
+        perimeterPts.forEach((pt, idx) => {
+          const nextPt = perimeterPts[(idx + 1) % perimeterPts.length];
+          const tangentAngle = Math.atan2(nextPt.y - pt.y, nextPt.x - pt.x);
+          const grouser = new THREE.Mesh(
+            new THREE.BoxGeometry(podWidth + 0.03, 0.035, 0.065),
+            darkMetalMat
+          );
+          grouser.position.set(0, pt.y, -pt.x);
+          grouser.rotation.x = tangentAngle;
+          podGroup.add(grouser);
+        });
+
+        // Inner Bogie Frame & Red/White Drive Sprockets
+        const innerFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(podWidth * 0.62, podHeight * 0.34, halfSpan * 1.7),
+          secondaryMat
+        );
+        podGroup.add(innerFrame);
+
+        if (shapeType === 'triangle') {
+          const sprockets = [
+            { z: -halfSpan * 0.88, y: -podHeight * 0.32, r: 0.20 },
+            { z: halfSpan * 0.88, y: -podHeight * 0.32, r: 0.20 },
+            { z: 0, y: podHeight * 0.50, r: 0.22 },
+            { z: 0, y: -podHeight * 0.34, r: 0.16 }
+          ];
+          sprockets.forEach(sp => {
+            const w = createWheelMesh(sp.r, podWidth * 0.86);
+            w.position.set(0, sp.y, sp.z);
+            podGroup.add(w);
+            wheelsList.push(w);
+          });
+        } else {
+          const sprocketR = Math.max(0.16, rEnd - wallThick - 0.01);
+          [-halfSpan, 0, halfSpan].forEach((sz, i) => {
+            const yOff = shapeType === 'trapezoid'
+              ? (i === 0 ? podHeight * 0.16 : i === 2 ? -podHeight * 0.06 : podHeight * 0.05)
+              : 0;
+            const rUse = (i === 1) ? sprocketR * 0.85 : sprocketR;
+            const w = createWheelMesh(rUse, podWidth * 0.86);
+            w.position.set(0, yOff, sz);
+            podGroup.add(w);
+            wheelsList.push(w);
+          });
+        }
+
+        // Apply Track Angle Tilt (Flipper / Track Pitch)
+        podGroup.rotation.x = THREE.MathUtils.degToRad(tiltDeg);
+        return podGroup;
+      }
+
+      if (state.driveType === 'tracked') {
+        // Curved Tracked System (2, 4, or 6 Pods) with Track Shape & Tilt Angle
+        const podWidth = Math.max(0.32, wheelWidth * 1.15);
+        const podTrackX = dim.w / 2 + podWidth / 2 + 0.04;
+        const podHeight = 0.56;
+        const pairCount = Math.max(1, Math.floor(state.trackCount / 2)); // 1, 2, or 3 pairs per side
+        const totalTrackLen = dim.l * 1.06;
+        const gap = pairCount > 1 ? 0.14 : 0;
+        const singlePodLen = (totalTrackLen - gap * (pairCount - 1)) / pairCount;
+
+        for (let p = 0; p < pairCount; p++) {
+          const zCenter = pairCount === 1
+            ? 0
+            : -totalTrackLen / 2 + singlePodLen / 2 + p * (singlePodLen + gap);
+
+          [-podTrackX, podTrackX].forEach(sx => {
+            const pod = createCurvedTrackPod(
+              singlePodLen,
+              podHeight,
+              podWidth,
+              state.trackShape,
+              state.trackAngleDeg
+            );
+            pod.position.set(sx, podHeight * 0.52, zCenter);
+            robotGroup.add(pod);
+          });
+        }
+      } else {
+        // Multi-Wheel Drive System (2, 4, 6, or 8 Wheels with selectable diameter)
+        const pairCount = Math.max(1, Math.floor(state.wheelCount / 2)); // 1, 2, 3, or 4 axles
+        const spanZ = dim.l * 0.72;
+
+        if (pairCount === 1) {
+          // 2 Wheels (Single Main Drive Axle + Front/Rear Caster Stabilizers)
+          [-trackX, trackX].forEach(sx => {
+            const w = createWheelMesh(wheelRadius, wheelWidth);
+            w.position.set(sx, wheelRadius, 0);
+            robotGroup.add(w);
+            wheelsList.push(w);
+          });
+
+          // Caster Stabilizer Balls Front & Back for 2-wheel balance
+          [-dim.l * 0.38, dim.l * 0.38].forEach(cz => {
+            const caster = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), darkMetalMat);
+            caster.position.set(0, 0.14, cz);
+            robotGroup.add(caster);
+          });
+        } else {
+          for (let i = 0; i < pairCount; i++) {
+            const t = i / (pairCount - 1);
+            const wz = -spanZ / 2 + t * spanZ;
+            // In 2WD mode, rear/front drive wheels are full size while non-driven axles are slightly slimmer
+            const isDriven = state.driveType === '4wd' || i === pairCount - 1;
+            const rUse = isDriven ? wheelRadius : wheelRadius * 0.86;
+            const wUse = isDriven ? wheelWidth : wheelWidth * 0.78;
+
+            [-trackX, trackX].forEach(sx => {
+              const w = createWheelMesh(rUse, wUse);
+              w.position.set(sx, rUse, wz);
+              robotGroup.add(w);
+              if (isDriven) wheelsList.push(w);
+            });
+          }
+        }
+      }
+
+      // 4. Excavator / Backhoe Robotic Arm & Gripper Assembly
+      const armBaseY = bodyY + dim.h * 0.22;
+      const armBaseZ = -dim.l / 2 + 0.22;
+
+      // Excavator Swing Base & Mounting Brackets
+      const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 18), darkMetalMat);
+      turretBase.position.set(0, armBaseY, armBaseZ);
+      turretBase.castShadow = true;
+      robotGroup.add(turretBase);
+
+      [-0.14, 0.14].forEach(bx => {
+        const earPlate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.26), secondaryMat);
+        earPlate.position.set(bx, armBaseY + 0.16, armBaseZ);
+        earPlate.castShadow = true;
+        robotGroup.add(earPlate);
+      });
+
+      const basePin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.36, 12), darkMetalMat);
+      basePin.rotation.z = Math.PI / 2;
+      basePin.position.set(0, armBaseY + 0.22, armBaseZ);
+      robotGroup.add(basePin);
+
+      // Primary Backhoe Boom (Angled Gooseneck Curve + Hydraulic Cylinder)
+      armPivotGroup = new THREE.Group();
+      armPivotGroup.position.set(0, armBaseY + 0.22, armBaseZ);
+      robotGroup.add(armPivotGroup);
+
+      const isLongReach = state.armType === 'dual';
+      const boomScale = isLongReach ? 1.24 : 1.0;
+
+      // Extruded Backhoe Gooseneck Boom Profile (Side view in Z-Y plane)
+      const boomShape = new THREE.Shape();
+      boomShape.moveTo(0, -0.09);
+      boomShape.lineTo(0.68 * boomScale, 0.42 * boomScale);
+      boomShape.lineTo(1.38 * boomScale, 0.26 * boomScale);
+      boomShape.lineTo(1.38 * boomScale, 0.40 * boomScale);
+      boomShape.lineTo(0.66 * boomScale, 0.62 * boomScale);
+      boomShape.lineTo(0, 0.12);
+      boomShape.closePath();
+
+      const boomWidth = 0.22;
+      const boomGeo = new THREE.ExtrudeGeometry(boomShape, {
+        depth: boomWidth,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.015,
+        bevelThickness: 0.015
+      });
+      boomGeo.rotateY(Math.PI / 2);
+      boomGeo.translate(-boomWidth / 2, 0, 0);
+
+      const boomMesh = new THREE.Mesh(boomGeo, secondaryMat);
+      boomMesh.castShadow = true;
+      boomMesh.receiveShadow = true;
+      armPivotGroup.add(boomMesh);
+
+      // Boom Hydraulic Cylinder (Bottom of Boom)
+      const boomCylBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.56 * boomScale, 12), darkMetalMat);
+      boomCylBarrel.position.set(0, -0.06, -0.34 * boomScale);
+      boomCylBarrel.rotation.x = Math.PI / 2 - 0.38;
+      armPivotGroup.add(boomCylBarrel);
+
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85 });
+      hydraulicBoomPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.48 * boomScale, 12), chromeMat);
+      hydraulicBoomPiston.position.set(0, 0.06, -0.58 * boomScale);
+      hydraulicBoomPiston.rotation.x = Math.PI / 2 - 0.38;
+      armPivotGroup.add(hydraulicBoomPiston);
+
+      // Top Stick Hydraulic Cylinder (Mounted on upper bend of Boom)
+      const stickCylBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.52 * boomScale, 12), darkMetalMat);
+      stickCylBarrel.position.set(0, 0.64 * boomScale, -0.92 * boomScale);
+      stickCylBarrel.rotation.x = Math.PI / 2 + 0.24;
+      armPivotGroup.add(stickCylBarrel);
+
+      hydraulicStickPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.44 * boomScale, 12), chromeMat);
+      hydraulicStickPiston.position.set(0, 0.56 * boomScale, -1.24 * boomScale);
+      hydraulicStickPiston.rotation.x = Math.PI / 2 + 0.24;
+      armPivotGroup.add(hydraulicStickPiston);
+
+      // Elbow Pivot Joint at Tip of Boom
+      const boomTipZ = -1.38 * boomScale;
+      const boomTipY = 0.33 * boomScale;
+
+      armForearmGroup = new THREE.Group();
+      armForearmGroup.position.set(0, boomTipY, boomTipZ);
+      armPivotGroup.add(armForearmGroup);
+
+      const elbowJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), darkMetalMat);
+      elbowJoint.rotation.z = Math.PI / 2;
+      elbowJoint.castShadow = true;
+      armForearmGroup.add(elbowJoint);
+
+      // Backhoe Dipper Arm / Stick (Tapered Excavator Stick reaching downward)
+      const stickLen = (isLongReach ? 1.15 : 0.92);
+      const stickShape = new THREE.Shape();
+      stickShape.moveTo(-0.08, 0.24);
+      stickShape.lineTo(0.12, 0.24);
+      stickShape.lineTo(0.07, -stickLen);
+      stickShape.lineTo(-0.07, -stickLen);
+      stickShape.closePath();
+
+      const stickWidth = 0.17;
+      const stickGeo = new THREE.ExtrudeGeometry(stickShape, {
+        depth: stickWidth,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.012,
+        bevelThickness: 0.012
+      });
+      stickGeo.rotateY(Math.PI / 2);
+      stickGeo.translate(-stickWidth / 2, 0, 0);
+
+      const stickMesh = new THREE.Mesh(stickGeo, primaryMat);
+      stickMesh.castShadow = true;
+      stickMesh.receiveShadow = true;
+      armForearmGroup.add(stickMesh);
+
+      // Bucket / Gripper Hydraulic Linkage along Stick
+      const bucketCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, stickLen * 0.65, 10), darkMetalMat);
+      bucketCyl.position.set(0, -stickLen * 0.38, -0.11);
+      armForearmGroup.add(bucketCyl);
+
+      // Gripper / Excavator Claw Mount at bottom tip of Dipper Stick
+      const wristMount = new THREE.Group();
+      wristMount.position.set(0, -stickLen, 0);
+      wristMount.rotation.x = -0.35; // Angled slightly forward for scooping/grabbing dolls
+      armForearmGroup.add(wristMount);
+      buildGripperOnMount(wristMount, darkMetalMat, secondaryMat);
+
+      updateArmAndGripperPose();
+      updateSpecsBadge();
+
+      // Sync clone into Builder 3D Showroom Preview
+      syncBuilderPreviewModel();
+    }
+
+    function syncBuilderPreviewModel() {
+      while (builderRobotPreviewHolder.children.length > 0) {
+        builderRobotPreviewHolder.remove(builderRobotPreviewHolder.children[0]);
+      }
+      const clone = robotGroup.clone();
+      clone.position.set(0, 0, 0);
+      clone.rotation.set(0, 0, 0);
+      builderRobotPreviewHolder.add(clone);
+    }
+
+    function buildGripperOnMount(parentMount, darkMat, accentMat) {
+      const wristPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(state.gripperType === 'wide' ? 0.72 : 0.48, 0.16, 0.2),
+        darkMat
+      );
+      parentMount.add(wristPlate);
+
+      const camLens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.1, 12),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      camLens.rotation.x = Math.PI / 2;
+      camLens.position.set(0, 0.12, -0.05);
+      parentMount.add(camLens);
+
+      armCamera.position.set(0, 0.25, 0.15);
+      armCamera.lookAt(0, -0.1, -2.5);
+      parentMount.add(armCamera);
+
+      const fingerLen = state.gripperType === 'wide' ? 0.68 : 0.54;
+      const fingerThick = state.gripperType === 'wide' ? 0.14 : 0.1;
+
+      leftClawMesh = new THREE.Group();
+      leftClawMesh.position.set(state.gripperType === 'wide' ? -0.32 : -0.2, 0, -0.08);
+      const lFinger = new THREE.Mesh(new THREE.BoxGeometry(fingerThick, 0.18, fingerLen), accentMat);
+      lFinger.position.set(0, 0, -fingerLen / 2);
+      lFinger.castShadow = true;
+      leftClawMesh.add(lFinger);
+      parentMount.add(leftClawMesh);
+
+      rightClawMesh = new THREE.Group();
+      rightClawMesh.position.set(state.gripperType === 'wide' ? 0.32 : 0.2, 0, -0.08);
+      const rFinger = new THREE.Mesh(new THREE.BoxGeometry(fingerThick, 0.18, fingerLen), accentMat);
+      rFinger.position.set(0, 0, -fingerLen / 2);
+      rFinger.castShadow = true;
+      rightClawMesh.add(rFinger);
+      parentMount.add(rightClawMesh);
+
+      gripAnchorPoint = new THREE.Object3D();
+      gripAnchorPoint.position.set(0, -0.05, -fingerLen * 0.78);
+      parentMount.add(gripAnchorPoint);
+    }
+
+    function updateArmAndGripperPose() {
+      if (!armPivotGroup) return;
+      // Map armPitchDeg (-25 to +65) so lower values reach down to ground & higher values lift boom up
+      const normalized = (state.armPitchDeg - 20) / 45; // roughly -1.0 (down) to +1.0 (up)
+      const boomAngle = THREE.MathUtils.degToRad(normalized * 36);
+      armPivotGroup.rotation.x = boomAngle;
+
+      // Backhoe dipper stick curls inward when lowering and extends outward when lifting
+      if (armForearmGroup) {
+        armForearmGroup.rotation.x = THREE.MathUtils.degToRad(-normalized * 24 - 8);
+      }
+
+      // Subtle hydraulic piston extension animation
+      if (hydraulicBoomPiston) {
+        hydraulicBoomPiston.scale.y = 1 + normalized * 0.25;
+      }
+      if (hydraulicStickPiston) {
+        hydraulicStickPiston.scale.y = 1 - normalized * 0.22;
+      }
+
+      if (leftClawMesh && rightClawMesh) {
+        const openAngle = state.gripperType === 'wide' ? 0.42 : 0.34;
+        const closedAngle = state.gripperType === 'wide' ? -0.14 : -0.18;
+        const targetAngle = state.gripperClosed ? closedAngle : openAngle;
+        // Positive rotation on leftClawMesh swings tip outward (-X); negative swings tip inward (+X)
+        leftClawMesh.rotation.y = targetAngle;
+        rightClawMesh.rotation.y = -targetAngle;
+      }
+
+      if (topMastPanGroup && topMastTiltGroup) {
+        topMastPanGroup.rotation.y = THREE.MathUtils.degToRad(-state.camPanDeg);
+        topMastTiltGroup.rotation.x = THREE.MathUtils.degToRad(state.camTiltDeg);
+      }
+
+      const gripBtnLabel = document.getElementById('gripper-btn-label');
+      const gripBtn = document.getElementById('ctrl-gripper-toggle');
+      if (state.gripperClosed) {
+        gripBtnLabel.textContent = 'ปล่อยตุ๊กตา';
+        gripBtn.classList.remove('bg-red-600', 'hover:bg-red-700');
+        gripBtn.classList.add('bg-slate-800', 'hover:bg-slate-900');
+      } else {
+        gripBtnLabel.textContent = 'คีบตุ๊กตา';
+        gripBtn.classList.remove('bg-slate-800', 'hover:bg-slate-900');
+        gripBtn.classList.add('bg-red-600', 'hover:bg-red-700');
+      }
+
+      // Keep Builder preview updated if on builder screen
+      if (state.screen === 'builder') {
+        syncBuilderPreviewModel();
+      }
+    }
+
+    // ==========================================
+    // 6. RANDOM VICTIM DOLLS SPAWNER & RESCUE LOGIC
+    // ==========================================
+    const dollsList = [];
+
+    function createVictimDollMesh(index) {
+      const dollGroup = new THREE.Group();
+      const shirtColors = [0xef4444, 0xf97316, 0xeab308, 0x3b82f6];
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColors[index % shirtColors.length], roughness: 0.6 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.52, 16), shirtMat);
+      torso.position.y = 0.52;
+      torso.castShadow = true;
+      dollGroup.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 16), skinMat);
+      head.position.y = 0.96;
+      head.castShadow = true;
+      dollGroup.add(head);
+
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      helmet.position.y = 0.98;
+      dollGroup.add(helmet);
+
+      [-0.1, 0.1].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 10), pantsMat);
+        leg.position.set(lx, 0.17, 0);
+        leg.castShadow = true;
+        dollGroup.add(leg);
+      });
+
+      [-0.28, 0.28].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.38, 10), shirtMat);
+        arm.position.set(ax, 0.58, 0);
+        arm.rotation.z = ax < 0 ? 0.45 : -0.45;
+        dollGroup.add(arm);
+      });
+
+      const beaconRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.45, 0.62, 24),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide })
+      );
+      beaconRing.rotation.x = -Math.PI / 2;
+      beaconRing.position.y = 0.03;
+      dollGroup.add(beaconRing);
+
+      return { group: dollGroup, beaconRing, rescued: false, id: index + 1 };
+    }
+
+    function isPositionValidForDoll(x, z, existingDolls) {
+      if (Math.hypot(x - (-22), z - 24) < 8.5) return false;
+      if (Math.hypot(x - robotPhysics.position.x, z - robotPhysics.position.z) < 6.0) return false;
+      if (Math.abs(z - RIVER_Z_CENTER) < RIVER_HALF_WIDTH + 1.2 && Math.abs(x - BRIDGE_X_CENTER) > BRIDGE_HALF_WIDTH - 0.5) {
+        return false;
+      }
+      for (const box of mazeWallBoxes) {
+        if (x > box.minX - 1.3 && x < box.maxX + 1.3 && z > box.minZ - 1.3 && z < box.maxZ + 1.3) {
+          return false;
+        }
+      }
+      for (const obs of obstacleColliders) {
+        if (Math.hypot(x - obs.x, z - obs.z) < obs.radius + 1.3) return false;
+      }
+      for (const d of existingDolls) {
+        if (Math.hypot(x - d.group.position.x, z - d.group.position.z) < 4.5) return false;
+      }
+      return true;
+    }
+
+    function spawnRandomDolls() {
+      dollsList.forEach(d => {
+        if (d.group.parent) d.group.parent.remove(d.group);
+      });
+      dollsList.length = 0;
+      state.grabbedDoll = null;
+      state.rescuedCount = 0;
+      state.missionCompleted = false;
+      document.getElementById('rescued-count').textContent = '0';
+      document.getElementById('mission-complete-modal').classList.add('hidden');
+
+      const northSideZones = [
+        { xMin: -34, xMax: -10, zMin: -34, zMax: -10 },
+        { xMin: 8,   xMax: 34,  zMin: -34, zMax: -12 }
+      ];
+
+      for (let i = 0; i < state.totalDolls; i++) {
+        const doll = createVictimDollMesh(i);
+        let rx = 0, rz = 0, ry = 0;
+
+        if (i === 0) {
+          // Doll #1 inside the Culvert Tunnel
+          rx = TUNNEL_POS.x + (Math.random() - 0.5) * 1.4;
+          rz = TUNNEL_POS.z + (Math.random() - 0.5) * 4.5;
+          ry = 0.08;
+        } else if (i === 1) {
+          // Doll #2 inside the Hazardous Smoke Zone (Requires Headlights!)
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 2.0 + Math.random() * 6.5;
+          rx = SMOKE_ZONE.x + Math.cos(ang) * dist;
+          rz = SMOKE_ZONE.z + Math.sin(ang) * dist;
+          ry = getTerrainHeight(rx, rz);
+        } else {
+          const zone = northSideZones[i % northSideZones.length];
+          let placed = false;
+          for (let attempt = 0; attempt < 60; attempt++) {
+            rx = zone.xMin + Math.random() * (zone.xMax - zone.xMin);
+            rz = zone.zMin + Math.random() * (zone.zMax - zone.zMin);
+            if (isPositionValidForDoll(rx, rz, dollsList)) {
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) {
+            rx = (i === 2) ? -12 : 25;
+            rz = (i === 2) ? -14 : -8;
+          }
+          ry = getTerrainHeight(rx, rz);
+        }
+
+        doll.group.position.set(rx, ry, rz);
+        doll.group.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(doll.group);
+        dollsList.push(doll);
+      }
+
+      // Reset robot to start position on South bank
+      robotPhysics.position.set(0, 0, 12);
+      robotPhysics.heading = Math.PI;
+      state.gripperClosed = false;
+      updateArmAndGripperPose();
+      resetAndStartTimer();
+      showToast('สุ่มตำแหน่งตุ๊กตาผู้ประสบภัย 4 ตัวและเริ่มจับเวลาใหม่แล้ว!');
+    }
+
+    // ==========================================
+    // 7. MISSION TIMER CONTROLLER
+    // ==========================================
+    function formatMissionTime(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      const secs = Math.floor(totalSec % 60);
+      const tenths = Math.floor((totalSec * 10) % 10);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+    }
+
+    function resetAndStartTimer() {
+      state.elapsedSeconds = 0;
+      state.lastAlertMinute = 0;
+      state.timerRunning = true;
+      state.missionCompleted = false;
+      document.getElementById('mission-timer-display').textContent = '00:00.0';
+      document.getElementById('timer-dot').classList.remove('hidden');
+    }
+
+    function stopTimer() {
+      state.timerRunning = false;
+      RetroSFX.stopBgm();
+      document.getElementById('timer-dot').classList.add('hidden');
+    }
+
+    function enterSimulationMode() {
+      state.screen = 'sim';
+      document.getElementById('builder-screen').classList.add('hidden');
+      const simEl = document.getElementById('sim-screen');
+      simEl.classList.remove('hidden');
+      simEl.classList.add('flex');
+
+      rebuildRobotModel();
+      spawnRandomDolls();
+      RetroSFX.stageStart();
+      setTimeout(() => RetroSFX.startBgm(true), 1250);
+      setTimeout(resizeSimulationViewport, 20);
+    }
+
+    function returnToBuilderMode() {
+      RetroSFX.click();
+      state.screen = 'builder';
+      stopTimer();
+      document.getElementById('mission-complete-modal').classList.add('hidden');
+      const simEl = document.getElementById('sim-screen');
+      simEl.classList.add('hidden');
+      simEl.classList.remove('flex');
+      document.getElementById('builder-screen').classList.remove('hidden');
+
+      syncBuilderPreviewModel();
+      setTimeout(resizeBuilderViewport, 20);
+    }
+
+    function toggleGripper() {
+      state.gripperClosed = !state.gripperClosed;
+      updateArmAndGripperPose();
+      RetroSFX.gripper(state.gripperClosed);
+
+      if (state.gripperClosed) {
+        if (!state.grabbedDoll && gripAnchorPoint) {
+          const anchorWorldPos = new THREE.Vector3();
+          gripAnchorPoint.getWorldPosition(anchorWorldPos);
+
+          let closestDoll = null;
+          let minDist = state.gripperType === 'wide' ? 1.55 : 1.25;
+
+          dollsList.forEach(doll => {
+            if (doll.rescued) return;
+            const dWorld = new THREE.Vector3();
+            doll.group.getWorldPosition(dWorld);
+            const dist = anchorWorldPos.distanceTo(dWorld);
+            if (dist < minDist) {
+              minDist = dist;
+              closestDoll = doll;
+            }
+          });
+
+          if (closestDoll) {
+            state.grabbedDoll = closestDoll;
+            gripAnchorPoint.attach(closestDoll.group);
+            closestDoll.group.position.set(0, -0.35, 0);
+            closestDoll.group.rotation.set(0, 0, 0);
+            RetroSFX.grabDoll();
+            showToast(`คีบตุ๊กตาผู้ประสบภัย #${closestDoll.id} สำเร็จ! นำไปส่งที่โซนสีเขียว`);
+          }
+        }
+      } else {
+        if (state.grabbedDoll) {
+          const releasedDoll = state.grabbedDoll;
+          scene.attach(releasedDoll.group);
+          const rx = releasedDoll.group.position.x;
+          const rz = releasedDoll.group.position.z;
+          const groundY = (Math.abs(rx - TUNNEL_POS.x) < TUNNEL_RADIUS && Math.abs(rz - TUNNEL_POS.z) < TUNNEL_HALF_LEN)
+            ? 0.08
+            : getTerrainHeight(rx, rz);
+          releasedDoll.group.position.y = Math.max(0.05, groundY);
+          releasedDoll.group.rotation.x = 0;
+          releasedDoll.group.rotation.z = 0;
+          state.grabbedDoll = null;
+
+          const dx = releasedDoll.group.position.x - (-22);
+          const dz = releasedDoll.group.position.z - 24;
+          if (Math.abs(dx) < 4.3 && Math.abs(dz) < 4.3 && !releasedDoll.rescued) {
+            releasedDoll.rescued = true;
+            releasedDoll.beaconRing.material.color.setHex(0x16a34a);
+            state.rescuedCount++;
+            document.getElementById('rescued-count').textContent = state.rescuedCount;
+            RetroSFX.coinRescue();
+            showToast(`ช่วยเหลือตุ๊กตา #${releasedDoll.id} สำเร็จ! (${state.rescuedCount}/${state.totalDolls})`);
+
+            if (state.rescuedCount >= state.totalDolls && !state.missionCompleted) {
+              state.missionCompleted = true;
+              stopTimer();
+              RetroSFX.stageClear();
+              const finalStr = formatMissionTime(state.elapsedSeconds);
+              document.getElementById('final-mission-time').textContent = finalStr;
+              document.getElementById('final-robot-summary').textContent = document.getElementById('active-specs-badge').textContent;
+              document.getElementById('mission-complete-modal').classList.remove('hidden');
+            }
+          } else {
+            showToast('วางตุ๊กตาลงพื้นแล้ว');
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // 8. UI EVENT LISTENERS & SPEED CONTROL
+    // ==========================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 2800);
+    }
+
+    function updateSpecsBadge() {
+      const styleMap = { 'box': 'กล่องมาตรฐาน', 'armored': 'เกราะลาดเอียง', 'buggy': 'โครงโรลบาร์' };
+      const sizeMap = { 'compact': 'ขนาดกะทัดรัด', 'standard': 'ขนาดมาตรฐาน', 'heavy': 'เกราะหนัก' };
+      const armMap = { 'single': 'แขนแบคโฮมาตรฐาน', 'dual': 'แขนแบคโฮช่วงยาว' };
+      const gripMap = { 'claw': 'ก้ามปู', 'wide': 'โอบกว้าง' };
+      const wSizeMap = { small: 'ล้อเล็ก', medium: 'ล้อกลาง', large: 'ล้อใหญ่', xl: 'ล้อบิ๊กฟุต' };
+      const tShapeMap = { oval: 'ทรงวงรีโค้ง', triangle: 'ทรงสามเหลี่ยม', trapezoid: 'ทรงคางหมู' };
+
+      let driveSummary = '';
+      if (state.driveType === 'tracked') {
+        driveSummary = `${state.trackCount} สายพาน (${tShapeMap[state.trackShape]} ${state.trackAngleDeg}°)`;
+      } else {
+        const modeTag = state.driveType === '4wd' ? 'AWD' : '2WD';
+        driveSummary = `${state.wheelCount} ล้อ ${modeTag} (${wSizeMap[state.wheelSize]})`;
+      }
+
+      document.getElementById('active-specs-badge').textContent =
+        `${driveSummary} • ${styleMap[state.bodyStyle]} (${sizeMap[state.chassisSize]}) • ${armMap[state.armType]}`;
+
+      document.getElementById('builder-spec-drive').textContent = driveSummary;
+      document.getElementById('builder-spec-chassis').textContent = `${styleMap[state.bodyStyle]} (${sizeMap[state.chassisSize]})`;
+      document.getElementById('builder-spec-arm').textContent = `${armMap[state.armType]} + ${gripMap[state.gripperType]}`;
+    }
+
+    // Builder Screen Launch & Navigation Buttons
+    document.getElementById('btn-start-mission-top').addEventListener('click', enterSimulationMode);
+    document.getElementById('btn-start-mission-main').addEventListener('click', enterSimulationMode);
+    document.getElementById('btn-back-to-builder').addEventListener('click', returnToBuilderMode);
+    document.getElementById('modal-back-builder-btn').addEventListener('click', returnToBuilderMode);
+    document.getElementById('modal-play-again-btn').addEventListener('click', spawnRandomDolls);
+
+    document.getElementById('builder-test-gripper-btn').addEventListener('click', () => {
+      state.gripperClosed = !state.gripperClosed;
+      updateArmAndGripperPose();
+      RetroSFX.gripper(state.gripperClosed);
+    });
+
+    // Sound Toggle (Mario 8-Bit Audio)
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const onIcon = document.getElementById('sound-icon-on');
+      const offIcon = document.getElementById('sound-icon-off');
+      const lbl = document.getElementById('sound-label');
+      if (state.soundEnabled) {
+        onIcon.classList.remove('hidden');
+        offIcon.classList.add('hidden');
+        lbl.textContent = 'เสียง: เปิด';
+        RetroSFX.coinRescue();
+        if (state.screen === 'sim' && state.timerRunning && !state.missionCompleted) {
+          RetroSFX.startBgm(false);
+        }
+        showToast('เปิดเอฟเฟกต์เสียงและดนตรีภารกิจแล้ว (8-Bit SFX)');
+      } else {
+        onIcon.classList.add('hidden');
+        offIcon.classList.remove('hidden');
+        lbl.textContent = 'เสียง: ปิด';
+        RetroSFX.stopBgm();
+        showToast('ปิดเสียงเอฟเฟกต์และดนตรีแล้ว');
+      }
+    }
+    document.getElementById('btn-sound-toggle').addEventListener('click', toggleSound);
+
+    // Fullscreen Browser Toggle
+    document.getElementById('btn-fullscreen-toggle').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('เบราว์เซอร์จำกัดการขยายเต็มจออัตโนมัติ');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Drive System Selection
+    document.querySelectorAll('.drive-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.drive-btn').forEach(b => {
+          b.classList.remove('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
+        state.driveType = btn.dataset.drive;
+
+        const wheelPanel = document.getElementById('wheel-config-panel');
+        const trackPanel = document.getElementById('track-config-panel');
+        if (state.driveType === 'tracked') {
+          wheelPanel.classList.add('hidden');
+          trackPanel.classList.remove('hidden');
+        } else {
+          wheelPanel.classList.remove('hidden');
+          trackPanel.classList.add('hidden');
+        }
+        rebuildRobotModel();
+      });
+    });
+
+    // Wheel Count Selection (2, 4, 6, 8)
+    document.querySelectorAll('.wcount-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.wcount-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        state.wheelCount = Number(btn.dataset.wcount);
+        rebuildRobotModel();
+      });
+    });
+
+    // Wheel Size Selection (small, medium, large, xl)
+    document.querySelectorAll('.wsize-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.wsize-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        state.wheelSize = btn.dataset.wsize;
+        const labelMap = {
+          small: 'เล็ก (0.30m)',
+          medium: 'กลาง (0.42m)',
+          large: 'ใหญ่ (0.55m)',
+          xl: 'บิ๊กฟุต (0.68m)'
+        };
+        document.getElementById('wheel-size-label').textContent = labelMap[state.wheelSize];
+        rebuildRobotModel();
+      });
+    });
+
+    // Tracked Count Selection (2, 4, 6)
+    document.querySelectorAll('.tcount-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.tcount-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        state.trackCount = Number(btn.dataset.tcount);
+        rebuildRobotModel();
+      });
+    });
+
+    // Tracked Shape Selection (oval, triangle, trapezoid)
+    document.querySelectorAll('.tshape-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.tshape-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-slate-50', 'text-slate-700');
+        state.trackShape = btn.dataset.tshape;
+        rebuildRobotModel();
+      });
+    });
+
+    // Tracked Angle Slider (-25 to +45 degrees)
+    document.getElementById('track-angle-slider').addEventListener('input', (e) => {
+      state.trackAngleDeg = Number(e.target.value);
+      document.getElementById('track-angle-val').textContent = `${state.trackAngleDeg}°`;
+      rebuildRobotModel();
+    });
+
+    // Body Style Selection (box, armored, buggy)
+    document.querySelectorAll('.bodystyle-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.bodystyle-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+        state.bodyStyle = btn.dataset.bodystyle;
+        rebuildRobotModel();
+      });
+    });
+
+    // Chassis Size Selection
+    document.querySelectorAll('.chassis-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.chassis-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-2', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+        state.chassisSize = btn.dataset.chassis;
+        rebuildRobotModel();
+      });
+    });
+
+    // Color Scheme Selection
+    document.querySelectorAll('.color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('ring-2', 'ring-red-400', 'active'));
+        btn.classList.add('ring-2', 'ring-red-400', 'active');
+        state.colorScheme = btn.dataset.color;
+        rebuildRobotModel();
+      });
+    });
+
+    // Arm Type Selection
+    document.querySelectorAll('.arm-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.arm-btn').forEach(b => {
+          b.classList.remove('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
+        state.armType = btn.dataset.arm;
+        rebuildRobotModel();
+      });
+    });
+
+    // Gripper Type Selection
+    document.querySelectorAll('.gripper-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.gripper-btn').forEach(b => {
+          b.classList.remove('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+          b.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active', 'border-red-600', 'bg-red-50', 'text-red-700');
+        btn.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
+        state.gripperType = btn.dataset.gripper;
+        rebuildRobotModel();
+      });
+    });
+
+    // Unified Speed Control Setter
+    function setDriveSpeedPercent(pct) {
+      const clamped = Math.max(30, Math.min(200, Number(pct)));
+      state.speedMultiplier = clamped / 100;
+
+      const quickSlider = document.getElementById('quick-speed-slider');
+      const quickLabel = document.getElementById('quick-speed-label');
+      const builderSlider = document.getElementById('builder-speed-slider');
+      const builderVal = document.getElementById('builder-speed-val');
+
+      if (quickSlider) quickSlider.value = clamped;
+      if (quickLabel) quickLabel.textContent = `${clamped}%`;
+      if (builderSlider) builderSlider.value = clamped;
+      if (builderVal) builderVal.textContent = `${clamped}%`;
+
+      document.querySelectorAll('.speed-preset-btn').forEach(btn => {
+        const isMatch = Number(btn.dataset.speed) === clamped;
+        btn.classList.toggle('active', isMatch);
+        btn.classList.toggle('bg-red-600', isMatch);
+        btn.classList.toggle('text-white', isMatch);
+        btn.classList.toggle('bg-white', !isMatch);
+        btn.classList.toggle('text-slate-600', !isMatch);
+        btn.classList.toggle('border', !isMatch);
+        btn.classList.toggle('border-slate-200', !isMatch);
+      });
+    }
+
+    document.getElementById('quick-speed-slider').addEventListener('input', (e) => {
+      setDriveSpeedPercent(e.target.value);
+    });
+    document.getElementById('builder-speed-slider').addEventListener('input', (e) => {
+      setDriveSpeedPercent(e.target.value);
+    });
+
+    document.querySelectorAll('.speed-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        setDriveSpeedPercent(btn.dataset.speed);
+        showToast(`ปรับความเร็วการควบคุมเป็น ${btn.dataset.speed}%`);
+      });
+    });
+
+    // Builder Roof Camera Pan & Tilt Sliders
+    document.getElementById('builder-pan-slider').addEventListener('input', (e) => {
+      state.camPanDeg = Number(e.target.value);
+      document.getElementById('builder-pan-val').textContent = `${state.camPanDeg}°`;
+      updateArmAndGripperPose();
+    });
+    document.getElementById('builder-tilt-slider').addEventListener('input', (e) => {
+      state.camTiltDeg = Number(e.target.value);
+      document.getElementById('builder-tilt-val').textContent = `${state.camTiltDeg}°`;
+      updateArmAndGripperPose();
+    });
+
+    // Camera Mode Switching
+    document.querySelectorAll('.cam-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        RetroSFX.click();
+        document.querySelectorAll('.cam-mode-btn').forEach(b => {
+          b.classList.remove('active', 'bg-red-600', 'text-white', 'shadow-xs');
+          b.classList.add('text-slate-700');
+        });
+        btn.classList.add('active', 'bg-red-600', 'text-white', 'shadow-xs');
+        btn.classList.remove('text-slate-700');
+
+        state.cameraMode = btn.dataset.cam;
+        const hudOverlay = document.getElementById('fpv-hud-overlay');
+        const hudCamName = document.getElementById('hud-cam-name');
+        const pipWrapper = document.getElementById('pip-wrapper');
+
+        if (state.cameraMode === 'orbit') {
+          hudOverlay.classList.add('hidden');
+          pipWrapper.classList.remove('hidden');
+        } else {
+          hudOverlay.classList.remove('hidden');
+          if (state.cameraMode === 'fpv') {
+            hudCamName.textContent = 'MODE: TOP ROOF MAST CAM (กล้องด้านบนหุ่นยนต์)';
+            pipWrapper.classList.add('hidden');
+          } else {
+            hudCamName.textContent = 'MODE: GRIPPER PRECISION CAM (กล้องปลายแขนกล)';
+            pipWrapper.classList.remove('hidden');
+          }
+        }
+      });
+    });
+
+    // Thermal / RGB Camera Filter Toggle
+    function toggleHeadlights() {
+      state.headlightOn = !state.headlightOn;
+      RetroSFX.switchToggle(state.headlightOn);
+      const btn = document.getElementById('btn-headlight-toggle');
+      const lbl = document.getElementById('headlight-label');
+
+      if (headLightSpot) headLightSpot.intensity = state.headlightOn ? 1.8 : 0;
+      if (frontBumperSpotLeft) frontBumperSpotLeft.intensity = state.headlightOn ? 2.2 : 0;
+      if (frontBumperSpotRight) frontBumperSpotRight.intensity = state.headlightOn ? 2.2 : 0;
+
+      frontHeadlightBeams.forEach(beam => {
+        beam.visible = state.headlightOn;
+      });
+      frontBulbMeshes.forEach(bulb => {
+        bulb.material.color.setHex(state.headlightOn ? 0xfef08a : 0x334155);
+      });
+
+      if (state.headlightOn) {
+        lbl.textContent = 'ไฟหน้า: เปิด (L)';
+        btn.classList.remove('bg-slate-800', 'text-slate-200', 'border-slate-700');
+        btn.classList.add('bg-amber-400', 'hover:bg-amber-500', 'text-slate-900', 'border-amber-500');
+        showToast('เปิดไฟสปอตไลต์ส่องสว่างด้านหน้าและบนหลังคาแล้ว');
+      } else {
+        lbl.textContent = 'ไฟหน้า: ปิด (L)';
+        btn.classList.remove('bg-amber-400', 'hover:bg-amber-500', 'text-slate-900', 'border-amber-500');
+        btn.classList.add('bg-slate-800', 'text-slate-200', 'border-slate-700');
+        showToast('ปิดไฟส่องสว่างหน้ารถแล้ว');
+      }
+    }
+
+    document.getElementById('btn-headlight-toggle').addEventListener('click', toggleHeadlights);
+
+    document.getElementById('btn-thermal-toggle').addEventListener('click', () => {
+      state.thermalMode = !state.thermalMode;
+      RetroSFX.switchToggle(state.thermalMode);
+      const lbl = document.getElementById('thermal-label');
+      if (state.thermalMode) {
+        lbl.textContent = 'โหมดตรวจจับความร้อน (IR)';
+        scene.background = new THREE.Color(0x090d16);
+        scene.fog = new THREE.FogExp2(0x090d16, 0.015);
+        ambientLight.intensity = 0.28;
+        dirLight.intensity = 0.25;
+        dollsList.forEach(d => {
+          d.group.traverse(child => {
+            if (child.isMesh && child.material) {
+              child.userData.origColor = child.material.color.getHex();
+              child.material.color.setHex(0xff3b00);
+              child.material.emissive = new THREE.Color(0xff2200);
+              child.material.emissiveIntensity = 0.65;
+            }
+          });
+        });
+        showToast('เปิดโหมดกล้องตรวจจับความร้อน (Thermal Vision)');
+      } else {
+        lbl.textContent = 'กล้องปกติ (RGB)';
+        scene.background = new THREE.Color(0xcbe8f6);
+        scene.fog = new THREE.FogExp2(0xcbe8f6, 0.0085);
+        ambientLight.intensity = 0.72;
+        dirLight.intensity = 0.95;
+        dollsList.forEach(d => {
+          d.group.traverse(child => {
+            if (child.isMesh && child.material && child.userData.origColor !== undefined) {
+              child.material.color.setHex(child.userData.origColor);
+              child.material.emissive = new THREE.Color(0x000000);
+              child.material.emissiveIntensity = 0;
+            }
+          });
+        });
+        showToast('สลับกลับเป็นกล้องภาพสีปกติ (RGB)');
+      }
+    });
+
+    document.getElementById('btn-randomize-dolls').addEventListener('click', () => {
+      RetroSFX.stopBgm();
+      RetroSFX.stageStart();
+      spawnRandomDolls();
+      setTimeout(() => RetroSFX.startBgm(true), 1250);
+    });
+    document.getElementById('ctrl-gripper-toggle').addEventListener('click', toggleGripper);
+
+    // ==========================================
+    // 9. TOUCH & KEYBOARD DRIVE CONTROLS
+    // ==========================================
+    function bindHoldButton(btnId, keyName) {
+      const el = document.getElementById(btnId);
+      if (!el) return;
+      const start = (e) => { e.preventDefault(); state.keys[keyName] = true; };
+      const end = (e) => { e.preventDefault(); state.keys[keyName] = false; };
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end);
+    }
+
+    bindHoldButton('ctrl-up', 'forward');
+    bindHoldButton('ctrl-down', 'backward');
+    bindHoldButton('ctrl-left', 'left');
+    bindHoldButton('ctrl-right', 'right');
+    bindHoldButton('ctrl-arm-up', 'armUp');
+    bindHoldButton('ctrl-arm-down', 'armDown');
+
+    window.addEventListener('keydown', (e) => {
+      if (state.screen !== 'sim' || e.target.tagName === 'INPUT') return;
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') state.keys.forward = true;
+      if (code === 'KeyS' || code === 'ArrowDown') state.keys.backward = true;
+      if (code === 'KeyA' || code === 'ArrowLeft') state.keys.left = true;
+      if (code === 'KeyD' || code === 'ArrowRight') state.keys.right = true;
+      if (code === 'KeyQ') state.keys.armUp = true;
+      if (code === 'KeyE') state.keys.armDown = true;
+      if (code === 'Space') {
+        e.preventDefault();
+        toggleGripper();
+      }
+      if (code === 'KeyL') {
+        toggleHeadlights();
+      }
+      if (code === 'KeyM') {
+        toggleSound();
+      }
+      if (code === 'Digit1') { RetroSFX.click(); setDriveSpeedPercent(50); }
+      if (code === 'Digit2') { RetroSFX.click(); setDriveSpeedPercent(100); }
+      if (code === 'Digit3') { RetroSFX.click(); setDriveSpeedPercent(160); }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const code = e.code;
+      if (code === 'KeyW' || code === 'ArrowUp') state.keys.forward = false;
+      if (code === 'KeyS' || code === 'ArrowDown') state.keys.backward = false;
+      if (code === 'KeyA' || code === 'ArrowLeft') state.keys.left = false;
+      if (code === 'KeyD' || code === 'ArrowRight') state.keys.right = false;
+      if (code === 'KeyQ') state.keys.armUp = false;
+      if (code === 'KeyE') state.keys.armDown = false;
+    });
+
+    // ==========================================
+    // 10. ORBIT CAMERA MOUSE & TOUCH CONTROLS
+    // ==========================================
+    const camSpherical = {
+      theta: 0.45,
+      phi: 1.02,
+      radius: 17,
+      isDragging: false,
+      prevX: 0,
+      prevY: 0
+    };
+
+    // Simulation Arena Orbit Drag
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      camSpherical.isDragging = true;
+      camSpherical.prevX = e.clientX;
+      camSpherical.prevY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => {
+      camSpherical.isDragging = false;
+      builderOrbit.isDragging = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (camSpherical.isDragging && state.screen === 'sim' && state.cameraMode === 'orbit') {
+        const dx = e.clientX - camSpherical.prevX;
+        const dy = e.clientY - camSpherical.prevY;
+        camSpherical.theta -= dx * 0.0075;
+        camSpherical.phi = THREE.MathUtils.clamp(camSpherical.phi - dy * 0.0075, 0.25, 1.45);
+        camSpherical.prevX = e.clientX;
+        camSpherical.prevY = e.clientY;
+      }
+      if (builderOrbit.isDragging && state.screen === 'builder') {
+        const dx = e.clientX - builderOrbit.prevX;
+        const dy = e.clientY - builderOrbit.prevY;
+        builderOrbit.theta -= dx * 0.01;
+        builderOrbit.phi = THREE.MathUtils.clamp(builderOrbit.phi - dy * 0.01, 0.35, 1.42);
+        builderOrbit.prevX = e.clientX;
+        builderOrbit.prevY = e.clientY;
+      }
+    });
+
+    renderer.domElement.addEventListener('wheel', (e) => {
+      if (state.cameraMode !== 'orbit') return;
+      e.preventDefault();
+      camSpherical.radius = THREE.MathUtils.clamp(camSpherical.radius + e.deltaY * 0.015, 6, 48);
+    }, { passive: false });
+
+    renderer.domElement.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        camSpherical.isDragging = true;
+        camSpherical.prevX = e.touches[0].clientX;
+        camSpherical.prevY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (!camSpherical.isDragging || e.touches.length !== 1 || state.cameraMode !== 'orbit') return;
+      const dx = e.touches[0].clientX - camSpherical.prevX;
+      const dy = e.touches[0].clientY - camSpherical.prevY;
+      camSpherical.theta -= dx * 0.008;
+      camSpherical.phi = THREE.MathUtils.clamp(camSpherical.phi - dy * 0.008, 0.25, 1.45);
+      camSpherical.prevX = e.touches[0].clientX;
+      camSpherical.prevY = e.touches[0].clientY;
+    }, { passive: true });
+    renderer.domElement.addEventListener('touchend', () => {
+      camSpherical.isDragging = false;
+    });
+
+    // Builder Showroom Orbit Drag
+    builderRenderer.domElement.addEventListener('mousedown', (e) => {
+      builderOrbit.isDragging = true;
+      builderOrbit.autoRotate = false;
+      builderOrbit.prevX = e.clientX;
+      builderOrbit.prevY = e.clientY;
+    });
+    builderRenderer.domElement.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        builderOrbit.isDragging = true;
+        builderOrbit.autoRotate = false;
+        builderOrbit.prevX = e.touches[0].clientX;
+        builderOrbit.prevY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    builderRenderer.domElement.addEventListener('touchmove', (e) => {
+      if (!builderOrbit.isDragging || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - builderOrbit.prevX;
+      const dy = e.touches[0].clientY - builderOrbit.prevY;
+      builderOrbit.theta -= dx * 0.01;
+      builderOrbit.phi = THREE.MathUtils.clamp(builderOrbit.phi - dy * 0.01, 0.35, 1.42);
+      builderOrbit.prevX = e.touches[0].clientX;
+      builderOrbit.prevY = e.touches[0].clientY;
+    }, { passive: true });
+    builderRenderer.domElement.addEventListener('touchend', () => {
+      builderOrbit.isDragging = false;
+    });
+
+    // ==========================================
+    // 11. RESPONSIVE RESIZE HANDLERS
+    // ==========================================
+    function resizeSimulationViewport() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        renderer.setSize(w, h);
+        mainCamera.aspect = w / h;
+        mainCamera.updateProjectionMatrix();
+        fpvCamera.aspect = w / h;
+        fpvCamera.updateProjectionMatrix();
+        armCamera.aspect = w / h;
+        armCamera.updateProjectionMatrix();
+      }
+      const pw = pipCanvas.clientWidth;
+      const ph = pipCanvas.clientHeight;
+      if (pw > 0 && ph > 0) {
+        pipRenderer.setSize(pw, ph, false);
+      }
+    }
+
+    function resizeBuilderViewport() {
+      const bw = builderHost.clientWidth;
+      const bh = builderHost.clientHeight;
+      if (bw > 0 && bh > 0) {
+        builderRenderer.setSize(bw, bh);
+        builderCamera.aspect = bw / bh;
+        builderCamera.updateProjectionMatrix();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.screen === 'builder') resizeBuilderViewport();
+      else resizeSimulationViewport();
+    });
+
+    // ==========================================
+    // 12. PHYSICS & MAIN ANIMATION LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function updateRobotMovement(dt) {
+      let baseSpeed = 7.2;
+      let turnSpeed = 2.15;
+
+      if (state.driveType === '2wd') {
+        baseSpeed = 8.4;
+        turnSpeed = 2.65;
+      } else if (state.driveType === 'tracked') {
+        baseSpeed = 6.2;
+        turnSpeed = 2.45;
+      }
+
+      if (state.chassisSize === 'compact') {
+        baseSpeed *= 1.1;
+        turnSpeed *= 1.12;
+      } else if (state.chassisSize === 'heavy') {
+        baseSpeed *= 0.88;
+        turnSpeed *= 0.9;
+      }
+
+      const moveSpeed = baseSpeed * state.speedMultiplier;
+      const rotSpeed = turnSpeed * Math.max(0.65, Math.min(1.45, state.speedMultiplier));
+
+      let throttle = 0;
+      if (state.keys.forward) throttle += 1;
+      if (state.keys.backward) throttle -= 1;
+
+      if (state.keys.left) robotPhysics.heading += rotSpeed * dt;
+      if (state.keys.right) robotPhysics.heading -= rotSpeed * dt;
+
+      if (throttle !== 0) {
+        const dirX = Math.sin(robotPhysics.heading);
+        const dirZ = Math.cos(robotPhysics.heading);
+
+        let nextX = robotPhysics.position.x + dirX * throttle * moveSpeed * dt;
+        let nextZ = robotPhysics.position.z + dirZ * throttle * moveSpeed * dt;
+
+        // Arena Bounds
+        nextX = THREE.MathUtils.clamp(nextX, -ARENA_HALF + 2.2, ARENA_HALF - 2.2);
+        nextZ = THREE.MathUtils.clamp(nextZ, -ARENA_HALF + 2.2, ARENA_HALF - 2.2);
+
+        // Check River Water Hazard (must cross via bridge)
+        const inRiverZ = Math.abs(nextZ - RIVER_Z_CENTER) < RIVER_HALF_WIDTH - 0.6;
+        const onBridgeX = Math.abs(nextX - BRIDGE_X_CENTER) <= BRIDGE_HALF_WIDTH - 0.35;
+        if (inRiverZ && !onBridgeX) {
+          RetroSFX.bump();
+          showToast('ระวังแม่น้ำ! กรุณาขับข้ามผ่านสะพานตรงกลางสนาม');
+        } else {
+          // Check Natural Obstacle Collisions (Trees, Rocks, Logs)
+          let blocked = false;
+          const robotRadius = state.chassisSize === 'heavy' ? 1.45 : 1.15;
+
+          // Check Impenetrable Forest Maze Walls (Prevents cutting across corridors)
+          for (const box of mazeWallBoxes) {
+            const closestX = THREE.MathUtils.clamp(nextX, box.minX, box.maxX);
+            const closestZ = THREE.MathUtils.clamp(nextZ, box.minZ, box.maxZ);
+            if (Math.hypot(nextX - closestX, nextZ - closestZ) < robotRadius) {
+              blocked = true;
+              break;
+            }
+          }
+
+          if (!blocked) {
+            for (const obs of obstacleColliders) {
+              if (Math.hypot(nextX - obs.x, nextZ - obs.z) < obs.radius + robotRadius) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+
+          // Check Tunnel Side Walls
+          const nearTunnelZ = Math.abs(nextZ - TUNNEL_POS.z) < TUNNEL_HALF_LEN - 0.2;
+          const distFromTunnelCenterX = Math.abs(nextX - TUNNEL_POS.x);
+          if (nearTunnelZ && distFromTunnelCenterX > TUNNEL_RADIUS - 0.95 && distFromTunnelCenterX < TUNNEL_RADIUS + 0.85) {
+            blocked = true;
+          }
+
+          if (!blocked) {
+            robotPhysics.position.x = nextX;
+            robotPhysics.position.z = nextZ;
+            RetroSFX.motorPulse(state.speedMultiplier);
+          } else {
+            RetroSFX.bump();
+          }
+        }
+
+        // Spin Wheels / Sprockets (Inverted direction so forward motion rotates wheels forward)
+        robotPhysics.wheelSpin -= throttle * moveSpeed * dt * 2.4;
+        wheelsList.forEach(w => {
+          w.rotation.x = robotPhysics.wheelSpin;
+        });
+      }
+
+      // Update Ground/Bridge/Tunnel Elevation & Pitch/Roll over Rough Terrain
+      const inTunnel = Math.abs(robotPhysics.position.x - TUNNEL_POS.x) < TUNNEL_RADIUS - 0.8 &&
+                       Math.abs(robotPhysics.position.z - TUNNEL_POS.z) < TUNNEL_HALF_LEN;
+      const groundY = inTunnel ? 0.08 : getTerrainHeight(robotPhysics.position.x, robotPhysics.position.z);
+      robotPhysics.position.y = THREE.MathUtils.lerp(robotPhysics.position.y, groundY, Math.min(1, dt * 14));
+
+      robotGroup.position.copy(robotPhysics.position);
+      robotGroup.rotation.y = robotPhysics.heading + Math.PI;
+
+      // Sample terrain slope ahead/behind and left/right so robot tilts over bumps
+      if (!inTunnel) {
+        const fwdX = Math.sin(robotPhysics.heading);
+        const fwdZ = Math.cos(robotPhysics.heading);
+        const rightX = Math.cos(robotPhysics.heading);
+        const rightZ = -Math.sin(robotPhysics.heading);
+
+        const hFront = getTerrainHeight(robotPhysics.position.x + fwdX * 0.9, robotPhysics.position.z + fwdZ * 0.9);
+        const hBack = getTerrainHeight(robotPhysics.position.x - fwdX * 0.9, robotPhysics.position.z - fwdZ * 0.9);
+        const hRight = getTerrainHeight(robotPhysics.position.x + rightX * 0.8, robotPhysics.position.z + rightZ * 0.8);
+        const hLeft = getTerrainHeight(robotPhysics.position.x - rightX * 0.8, robotPhysics.position.z - rightZ * 0.8);
+
+        const targetPitch = Math.atan2(hFront - hBack, 1.8);
+        const targetRoll = Math.atan2(hLeft - hRight, 1.6);
+        robotGroup.rotation.x = THREE.MathUtils.lerp(robotGroup.rotation.x, targetPitch, Math.min(1, dt * 10));
+        robotGroup.rotation.z = THREE.MathUtils.lerp(robotGroup.rotation.z, targetRoll, Math.min(1, dt * 10));
+      } else {
+        robotGroup.rotation.x = THREE.MathUtils.lerp(robotGroup.rotation.x, 0, Math.min(1, dt * 10));
+        robotGroup.rotation.z = THREE.MathUtils.lerp(robotGroup.rotation.z, 0, Math.min(1, dt * 10));
+      }
+
+      // Hazardous Smoke Zone Visibility & Fog Effect
+      const distToSmoke = Math.hypot(robotPhysics.position.x - SMOKE_ZONE.x, robotPhysics.position.z - SMOKE_ZONE.z);
+      const smokeOverlay = document.getElementById('smoke-zone-overlay');
+      if (distToSmoke < SMOKE_ZONE.radius) {
+        smokeOverlay.classList.remove('hidden');
+        // When headlights are ON, visibility through smoke improves significantly
+        smokeOverlay.style.opacity = state.headlightOn ? '0.45' : '0.96';
+        if (!state.thermalMode) {
+          scene.fog.density = state.headlightOn ? 0.042 : 0.088;
+          scene.fog.color.setHex(0x64748b);
+        }
+      } else {
+        smokeOverlay.classList.add('hidden');
+        if (!state.thermalMode) {
+          scene.fog.density = 0.0085;
+          scene.fog.color.setHex(0xcbe8f6);
+        }
+      }
+
+      // Smooth Arm Pitch Control
+      if (state.keys.armUp || state.keys.armDown) {
+        const armSpeed = 48 * dt;
+        if (state.keys.armUp) state.armPitchDeg = Math.min(65, state.armPitchDeg + armSpeed);
+        if (state.keys.armDown) state.armPitchDeg = Math.max(-25, state.armPitchDeg - armSpeed);
+        RetroSFX.armStep(state.keys.armUp);
+        updateArmAndGripperPose();
+      }
+    }
+
+    function updateTelemetryAndDolls(elapsed) {
+      // Animate Smoke Clouds Swirling
+      smokeParticles.forEach(p => {
+        p.mesh.position.y = p.baseY + Math.sin(elapsed * p.speed + p.phase) * 0.35;
+        p.mesh.rotation.y = elapsed * 0.25 + p.phase;
+      });
+
+      // Animate Doll Beacon Rings & Compute Nearest Distance
+      let nearestDist = Infinity;
+      dollsList.forEach((doll, idx) => {
+        if (!doll.rescued) {
+          const pulse = 1 + Math.sin(elapsed * 4 + idx) * 0.16;
+          doll.beaconRing.scale.set(pulse, pulse, 1);
+
+          const dPos = new THREE.Vector3();
+          doll.group.getWorldPosition(dPos);
+          const dist = robotPhysics.position.distanceTo(dPos);
+          if (dist < nearestDist) nearestDist = dist;
+        }
+      });
+
+      const distReadout = document.getElementById('pip-distance-readout');
+      const targetStatus = document.getElementById('hud-target-status');
+      if (nearestDist < Infinity) {
+        distReadout.textContent = `DIST: ${nearestDist.toFixed(1)}m`;
+        if (nearestDist < 2.4) {
+          targetStatus.textContent = 'ระยะคีบพร้อม! กดปุ่มคีบตุ๊กตา (Space)';
+        } else {
+          targetStatus.textContent = `ตรวจพบตุ๊กตาห่างออกไป ${nearestDist.toFixed(1)} เมตร`;
+        }
+      } else {
+        distReadout.textContent = 'CLEAR';
+        targetStatus.textContent = 'ช่วยเหลือตุ๊กตาครบทั้งหมดแล้ว!';
+      }
+
+      const hdgDeg = Math.round(((THREE.MathUtils.radToDeg(robotPhysics.heading) % 360) + 360) % 360);
+      document.getElementById('hud-telemetry').textContent =
+        `HDG: ${String(hdgDeg).padStart(3, '0')}° | ARM: ${Math.round(state.armPitchDeg)}° | GRIP: ${state.gripperClosed ? 'CLOSED' : 'OPEN'}`;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (state.screen === 'builder') {
+        if (builderOrbit.autoRotate) {
+          builderOrbit.theta += dt * 0.45;
+        }
+        const bx = builderOrbit.radius * Math.sin(builderOrbit.phi) * Math.sin(builderOrbit.theta);
+        const by = builderOrbit.radius * Math.cos(builderOrbit.phi) + 0.9;
+        const bz = builderOrbit.radius * Math.sin(builderOrbit.phi) * Math.cos(builderOrbit.theta);
+        builderCamera.position.set(bx, by, bz);
+        builderCamera.lookAt(0, 0.9, 0);
+        builderRenderer.render(builderScene, builderCamera);
+        return;
+      }
+
+      // Update Mission Stopwatch Timer
+      if (state.timerRunning && !state.missionCompleted) {
+        state.elapsedSeconds += dt;
+        document.getElementById('mission-timer-display').textContent = formatMissionTime(state.elapsedSeconds);
+
+        // Trigger Urgent Audio & Visual Alert Every 1 Minute (60s, 120s, 180s...)
+        const currentMinute = Math.floor(state.elapsedSeconds / 60);
+        if (currentMinute > state.lastAlertMinute) {
+          state.lastAlertMinute = currentMinute;
+          RetroSFX.minuteAlert();
+          showToast(`⏰ แจ้งเตือนเวลา: ภารกิจผ่านไปแล้ว ${currentMinute} นาที! เร่งมือเข้า!`);
+        }
+      }
+
+      updateRobotMovement(dt);
+      updateTelemetryAndDolls(elapsed);
+
+      // Update Orbit Camera Position
+      if (state.cameraMode === 'orbit') {
+        const target = robotPhysics.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+        const ox = target.x + camSpherical.radius * Math.sin(camSpherical.phi) * Math.sin(camSpherical.theta);
+        const oy = target.y + camSpherical.radius * Math.cos(camSpherical.phi);
+        const oz = target.z + camSpherical.radius * Math.sin(camSpherical.phi) * Math.cos(camSpherical.theta);
+        mainCamera.position.lerp(new THREE.Vector3(ox, Math.max(1.2, oy), oz), 0.16);
+        mainCamera.lookAt(target);
+      }
+
+      // Render Active Main Camera
+      let activeCam = mainCamera;
+      if (state.cameraMode === 'fpv') activeCam = fpvCamera;
+      else if (state.cameraMode === 'arm') activeCam = armCamera;
+
+      renderer.render(scene, activeCam);
+
+      // Render Onboard Top Mast Camera to PiP Window
+      if (state.cameraMode !== 'fpv') {
+        pipRenderer.render(scene, fpvCamera);
+      }
+    }
+
+    // ==========================================
+    // 13. BOOTSTRAP & INITIALIZE WORKSHOP SCREEN
+    // ==========================================
+    updateSpecsBadge();
+    rebuildRobotModel();
+    resizeBuilderViewport();
+    animate();
+    } // end startRescueSimulator
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadThreeAndBoot);
+    } else {
+      loadThreeAndBoot();
+    }
+  </script>
+</body>
+</html>
